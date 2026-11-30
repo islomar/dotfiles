@@ -26,17 +26,18 @@ main() {
 }
 
 print_statusline() {
-	local input model limits
+	local input model context limits
 	input="$(cat)"
 	model="$(jq -r '.model.display_name // "Claude"' <<<"$input")"
+	context="$(context_usage "$input")"
 	limits="$(jq -c '.rate_limits // empty' <<<"$input")"
 
 	if [[ -z "$limits" ]]; then
-		printf '[%s]\n' "$model"
+		printf '[%s] %s\n' "$model" "$context"
 		return
 	fi
 	save_limits "$limits"
-	printf '[%s] 5h %s ↻ %s · 7d %s ↻ %s\n' "$model" \
+	printf '[%s] %s · 5h %s ↻ %s · 7d %s ↻ %s\n' "$model" "$context" \
 		"$(used_percentage "$limits" five_hour)" "$(reset_time "$limits" five_hour)" \
 		"$(used_percentage "$limits" seven_day)" "$(reset_time "$limits" seven_day)"
 }
@@ -60,6 +61,20 @@ print_deck() {
 	printf '%s %s\n%s\n' "$label" \
 		"$(used_percentage "$limits" "$window")" \
 		"$(deck_reset_time "$limits" "$window")"
+}
+
+# Tokens in the context window, its size and the used percentage: "ctx 45.2k/200k 23%".
+# Fields are null before the first API response, so they fall back to "?".
+context_usage() {
+	jq -r '
+		def short: if . == null then "?"
+			elif . >= 1000000 then "\(. / 100000 | floor / 10)M"
+			elif . >= 1000 then "\(. / 100 | floor / 10)k"
+			else "\(.)" end;
+		.context_window as $c
+		| "ctx \($c.total_input_tokens | short)/\($c.context_window_size | short) "
+		  + (if $c.used_percentage == null then "?" else "\($c.used_percentage | round)%" end)
+	' <<<"$1"
 }
 
 save_limits() {
