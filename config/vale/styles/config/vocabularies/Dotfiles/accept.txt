@@ -228,3 +228,5 @@ reprompt(ing|s|ed)?
 Hyperskill
 pglite
 Qwen
+[Tt][Bb][Dd]
+overapply
