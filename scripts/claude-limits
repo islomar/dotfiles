@@ -81,7 +81,24 @@ repo_name() {
 	if [[ -z "$branch" ]]; then
 		branch="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || printf 'no commits')"
 	fi
-	printf '%s ⎇ %s' "$(basename "$top")" "$branch"
+	printf '%s ⎇ %s%s' "$(basename "$top")" "$branch" "$(file_counts "$dir")"
+}
+
+# File counts from git status, zeros hidden: " =1 +2 !1 ?3" for conflicted, staged,
+# unstaged and untracked files. A file staged and then edited again counts in + and !.
+# --no-optional-locks keeps the refresh from taking index.lock while you run git.
+file_counts() {
+	git -C "$1" --no-optional-locks status --porcelain 2>/dev/null | awk '
+		{ xy = substr($0, 1, 2); x = substr(xy, 1, 1); y = substr(xy, 2, 1) }
+		xy == "??" { untracked++; next }
+		xy ~ /^(DD|AU|UD|UA|DU|AA|UU)$/ { conflicted++; next }
+		{ if (x != " ") staged++; if (y != " ") unstaged++ }
+		END {
+			if (conflicted) printf " =%d", conflicted
+			if (staged) printf " +%d", staged
+			if (unstaged) printf " !%d", unstaged
+			if (untracked) printf " ?%d", untracked
+		}'
 }
 
 # Tokens in the context window, its size and the used percentage: "ctx 45.2k/200k 23%".
