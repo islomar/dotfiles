@@ -28,7 +28,8 @@ main() {
 print_statusline() {
 	local input model repo context limits
 	input="$(cat)"
-	model="$(jq -r '.model.display_name // "Claude"' <<<"$input")"
+	# The effort level is absent for models without the effort parameter: "[Opus 5.5 · high]"
+	model="$(jq -r '(.model.display_name // "Claude") + (if .effort.level then " · \(.effort.level)" else "" end)' <<<"$input")"
 	repo="$(repo_name "$(jq -r '.workspace.current_dir // .cwd // empty' <<<"$input")")"
 	context="$(context_usage "$input")"
 	limits="$(jq -c '.rate_limits // empty' <<<"$input")"
