@@ -128,7 +128,7 @@ session_cost() {
 }
 
 # Time the session has run: "⏱ 45s", "⏱ 23m" or "⏱ 1h05m". It adds up across resumes
-# and leaves out the time the session was closed.
+# and leaves out the time the session was closed. It resets to 0 on /clear.
 session_duration() {
 	jq -r '
 		(.cost.total_duration_ms // null) as $ms
