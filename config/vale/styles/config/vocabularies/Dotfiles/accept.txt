@@ -225,3 +225,6 @@ hyprwhspr
 tries?
 [Bb]ooleans?
 reprompt(ing|s|ed)?
+Hyperskill
+pglite
+Qwen
