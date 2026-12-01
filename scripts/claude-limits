@@ -26,18 +26,19 @@ main() {
 }
 
 print_statusline() {
-	local input model context limits
+	local input model repo context limits
 	input="$(cat)"
 	model="$(jq -r '.model.display_name // "Claude"' <<<"$input")"
+	repo="$(repo_name "$(jq -r '.workspace.current_dir // .cwd // empty' <<<"$input")")"
 	context="$(context_usage "$input")"
 	limits="$(jq -c '.rate_limits // empty' <<<"$input")"
 
 	if [[ -z "$limits" ]]; then
-		printf '[%s] %s\n' "$model" "$context"
+		printf '[%s] %s · %s\n' "$model" "$repo" "$context"
 		return
 	fi
 	save_limits "$limits"
-	printf '[%s] %s · 5h %s ↻ %s · 7d %s ↻ %s\n' "$model" "$context" \
+	printf '[%s] %s · %s · 5h %s ↻ %s · 7d %s ↻ %s\n' "$model" "$repo" "$context" \
 		"$(used_percentage "$limits" five_hour)" "$(reset_time "$limits" five_hour)" \
 		"$(used_percentage "$limits" seven_day)" "$(reset_time "$limits" seven_day)"
 }
@@ -61,6 +62,25 @@ print_deck() {
 	printf '%s %s\n%s\n' "$label" \
 		"$(used_percentage "$limits" "$window")" \
 		"$(deck_reset_time "$limits" "$window")"
+}
+
+# Git repository and branch of the directory: "dotfiles ⎇ main". A detached HEAD shows
+# its short commit hash. Outside a repository it shows the directory name.
+repo_name() {
+	local dir="$1" top branch
+	if [[ -z "$dir" ]]; then
+		printf '?'
+		return
+	fi
+	if ! top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"; then
+		printf '%s (no repo)' "$(basename "$dir")"
+		return
+	fi
+	branch="$(git -C "$dir" branch --show-current 2>/dev/null)"
+	if [[ -z "$branch" ]]; then
+		branch="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || printf 'no commits')"
+	fi
+	printf '%s ⎇ %s' "$(basename "$top")" "$branch"
 }
 
 # Tokens in the context window, its size and the used percentage: "ctx 45.2k/200k 23%".
