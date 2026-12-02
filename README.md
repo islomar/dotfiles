@@ -118,6 +118,11 @@ The script holds all the logic.
    rumdl fixes what it can and stages the fixes. Vale only reports: it blocks the commit only when it cannot run.
    Vale uses the repository's `.vale.ini` if present, otherwise [`config/vale/.vale.ini`](./config/vale/.vale.ini).
 
+Checks 3 and 4 change files, so they run only in my own repositories.
+[`is-own-repository.sh`](./scripts/is-own-repository.sh) decides: a repository is someone else's when its `origin`
+or `upstream` remote belongs to an account that is not in its `OWN_ACCOUNTS` list.
+To override it in one repository, run `git config dotfiles.ownRepository true` (or `false`) there.
+
 `install-dependencies-on-change.sh` compares the commit before the pull with `HEAD`
 and runs one command per changed dependency file:
 
