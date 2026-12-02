@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Exits 0 when the current repository is mine, and 1 when it belongs to someone else.
-# The pre-commit hook uses it to leave the formatting of other people's Markdown alone.
+# The pre-commit hook and the Claude Code Markdown hook use it to leave other people's Markdown alone.
 #
 # A repository is someone else's when its `origin` or `upstream` remote has another owner.
 # `upstream` covers forks: my copy is `origin`, and the original project is `upstream`.

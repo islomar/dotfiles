@@ -3,6 +3,7 @@
 # Claude Code PostToolUse hook for Edit and Write on Markdown files.
 # Updates the doctoc table of contents, then runs rumdl with --fix.
 # Issues rumdl cannot fix go to stderr with exit code 2, so Claude sees them and fixes them before commit time.
+# Files in other people's repositories are left alone (is-own-repository.sh).
 # Vale is left to the pre-commit hook: it is slow and only reports.
 # Stdin: the hook payload as JSON. Settings: ~/.claude/settings.json, hooks.PostToolUse.
 #
@@ -18,6 +19,9 @@ esac
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$script_dir/load-tool-paths.sh"
+
+# Reformatting a whole file would bury a small change to someone else's project.
+(cd "$(dirname "$file")" && bash "$script_dir/is-own-repository.sh") || exit 0
 
 if grep -q 'START doctoc' "$file" && [[ -x "$HOME/.local/bin/doctoc" ]]; then
 	"$HOME/.local/bin/doctoc" "$file" >/dev/null 2>&1 || true
