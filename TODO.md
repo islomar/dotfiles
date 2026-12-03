@@ -96,6 +96,10 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 
 - [ ] **Test `my-nvc-app` 2.0.0 (Expo SDK 58) on a phone**
   - CI, bundles and Docker pass, but nobody has run SDK 58 on a device. Check the EAS build result on expo.dev.
+- [ ] **Follow the SkillSpector pull request until it is merged** (<https://github.com/NVIDIA/SkillSpector/pull/1268>)
+  - The first `test-unit` job hung in `tests/unit/test_structured_response.py` and hit the 6-hour limit.
+    Updated the branch on 2026-12-03 to start a new CI run.
+  - If it hangs there again, run that test file locally on the pull request branch.
 
 ### Personal
 
