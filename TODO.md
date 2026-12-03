@@ -79,8 +79,7 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### This repository
 
 - [ ] **Finish testing interview mode** (`scripts/interview-mode`; README, section "Interview mode")
-  - Tested on 2026-12-03: the Stream Deck key, Chrome tabs, a Meet call and a Claude Code sound.
-  - With the key on `ON`, Zoom must stay audible: Zoom app > Settings > Audio > Test Speaker.
+  - Tested on 2026-12-03: the Stream Deck key, Chrome tabs, a Meet call, Zoom and a Claude Code sound.
   - With the key on `ON`, a message in Slack, Telegram and Discord must make no sound and show no banner. Check that each message arrived.
   - If an app does make a sound, run `pactl -f json list sink-inputs` while it plays and add its name to `MUTED_STREAMS`.
 - [ ] **Chain more hook types** (`hooks/`, `scripts/run-local-git-hook.sh`)
