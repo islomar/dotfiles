@@ -292,3 +292,7 @@ Kniberg
 Pipito
 Reinertsen
 GeePaw
+[Bb]ackoff
+[Ee]nqueu(e|es|ed|eing|ing)
+[Ii]dempotency
+[Ee]nums?
