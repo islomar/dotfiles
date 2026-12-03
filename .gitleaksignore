@@ -1,0 +1,2 @@
+# Public key of the Interview Mode extension. It keeps the extension ID fixed.
+apps/interview-mode-extension/manifest.json:generic-api-key:6

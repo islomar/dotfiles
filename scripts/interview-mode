@@ -1,0 +1,370 @@
+#!/usr/bin/python3 -I
+"""Silence notifications on this laptop before an interview.
+
+Usage:
+  interview-mode on       Turn on Do Not Disturb, mute the apps in MUTED_STREAMS and every Chrome tab without a call
+  interview-mode off      Put back what "on" changed
+  interview-mode toggle   Switch between on and off
+  interview-mode status   Show each part, and which one failed
+  interview-mode deck     Print OFF, ON, CHECK or WAIT for a Stream Deck key
+
+Critical notifications, such as the UPS ones, still appear: GNOME shows them during Do Not Disturb.
+
+App mutes: WirePlumber remembers the mute of each app and applies it to the next sound of that app.
+An app that is silent has no stream to mute, so a short silent stream with the same name takes its place.
+
+Chrome tabs: apps/interview-mode-extension mutes them. Chrome starts this same script as the native
+messaging host of that extension (see config/chrome/). The host sends the mode to the extension and
+writes down the answer, which status and deck read.
+"""
+import concurrent.futures
+import fcntl
+import json
+import os
+import pathlib
+import select
+import struct
+import subprocess
+import sys
+import time
+import uuid
+
+HOME = pathlib.Path.home()
+STATE_FILE = HOME / ".local/state/interview-mode/state.json"
+RUNTIME_DIR = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "interview-mode"
+LOCK_FILE = RUNTIME_DIR / "lock"
+CHROME_FILE = RUNTIME_DIR / "chrome.json"
+WIREPLUMBER_FILE = HOME / ".local/state/wireplumber/stream-properties"
+
+# Absolute paths: Homebrew's gsettings reads settings GNOME does not use.
+GSETTINGS = "/usr/bin/gsettings"
+PACTL = "/usr/bin/pactl"
+PAPLAY = "/usr/bin/paplay"
+
+SETTINGS = {
+    "Do Not Disturb": ("org.gnome.desktop.notifications", "show-banners"),
+    "GNOME event sounds": ("org.gnome.desktop.sound", "event-sounds"),
+}
+# Names as WirePlumber saves them. Never add "Google Chrome" or "ZOOM VoiceEngine": the calls play there.
+MUTED_STREAMS = {
+    "Slack": "application.name:Slack",
+    "Telegram": "application.name:Telegram Desktop",
+    "Discord": "application.name:discord",
+    "Firefox": "application.name:Firefox",
+    "Claude Code sounds": "application.name:paplay",
+    "Notification sounds": "media.role:Notification",
+}
+CHROME = "Chrome tabs"
+SEED_PROPERTY = "interview-mode.seed"
+WAIT_SECONDS = 5
+
+
+def run(*command):
+    return subprocess.run(command, capture_output=True, text=True, timeout=10, check=True).stdout.strip()
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.{os.getpid()}")
+    temporary.write_text(json.dumps(value, indent=2))
+    temporary.replace(path)
+
+
+def read_json(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def wait_until(condition, seconds=WAIT_SECONDS):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+# --- GNOME settings
+
+
+def get_setting(name):
+    return run(GSETTINGS, "get", *SETTINGS[name]) == "true"
+
+
+def set_setting(name, value):
+    run(GSETTINGS, "set", *SETTINGS[name], "true" if value else "false")
+    if get_setting(name) != value:
+        raise RuntimeError("the setting did not change")
+
+
+# --- App sounds
+
+
+def stream_key(properties):
+    """The name WirePlumber saves a stream under: formKey in its state-stream.lua."""
+    role = properties.get("media.role")
+    if role:
+        return "media.role:" + {"event": "Notification", "video": "Movie"}.get(role, role)
+    for name in ("application.id", "application.name"):
+        if properties.get(name):
+            return f"{name}:{properties[name]}"
+    return None
+
+
+def playing_streams():
+    return json.loads(run(PACTL, "-f", "json", "list", "sink-inputs") or "[]")
+
+
+def saved_mutes():
+    mutes = {}
+    try:
+        lines = WIREPLUMBER_FILE.read_text().splitlines()
+    except OSError:
+        return mutes
+    for line in lines:
+        key, _, value = line.partition("=")
+        if key.startswith("Output/Audio:"):
+            try:
+                name = key.removeprefix("Output/Audio:").replace("\\s", " ")
+                mutes[name] = json.loads(value).get("mute", False)
+            except ValueError:
+                continue
+    return mutes
+
+
+def set_mute(key, mute):
+    """Mute or unmute what the app plays now and what it plays later."""
+    seed = uuid.uuid4().hex
+    kind, _, name = key.partition(":")
+    identity = ["--property=media.role=event"] if kind == "media.role" else [f"--client-name={name}"]
+    process = subprocess.Popen(
+        [PAPLAY, "--raw", f"--property={SEED_PROPERTY}={seed}", *identity, "/dev/zero"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        if not wait_until(lambda: any(s["properties"].get(SEED_PROPERTY) == seed for s in playing_streams())):
+            raise RuntimeError("the silent stream did not start")
+        for stream in playing_streams():
+            if stream_key(stream["properties"]) == key:
+                try:
+                    run(PACTL, "set-sink-input-mute", str(stream["index"]), "1" if mute else "0")
+                except subprocess.CalledProcessError:
+                    if stream["properties"].get(SEED_PROPERTY) == seed:
+                        raise
+                    # Another stream of the app ended in the meantime
+        # WirePlumber writes its file about one second after a change
+        if not wait_until(lambda: saved_mutes().get(key, False) == mute):
+            raise RuntimeError("WirePlumber did not save the change")
+    finally:
+        process.terminate()
+        process.wait()
+
+
+# --- Chrome
+
+
+def chrome_is_running():
+    return subprocess.run(["/usr/bin/pgrep", "-u", str(os.getuid()), "-x", "chrome"], capture_output=True).returncode == 0
+
+
+def chrome_problem(active):
+    """None when Chrome applied the mode or is closed, otherwise what is wrong."""
+    if not chrome_is_running():
+        return None
+    answer = read_json(CHROME_FILE)
+    if not answer or not pathlib.Path(f"/proc/{answer['pid']}").exists():
+        return "the extension is not connected"
+    if answer["active"] != active:
+        return "the extension has not applied the change"
+    return None
+
+
+# --- Commands
+
+
+def is_active():
+    return bool((read_json(STATE_FILE) or {}).get("active"))
+
+
+def attempt(failures, name, action, *arguments):
+    try:
+        action(*arguments)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        failures[name] = str(error)
+
+
+def set_mutes(failures, mutes):
+    """Change every app at once: each one waits about a second for WirePlumber."""
+    with concurrent.futures.ThreadPoolExecutor(len(MUTED_STREAMS)) as pool:
+        for name, key in MUTED_STREAMS.items():
+            pool.submit(attempt, failures, name, set_mute, key, mutes.get(key, False))
+
+
+def wait_for_chrome(failures, active):
+    if not wait_until(lambda: chrome_problem(active) is None):
+        failures[CHROME] = chrome_problem(active) or "it answered late"
+
+
+def turn_on():
+    state = read_json(STATE_FILE)
+    # Keep the values from before the first "on": a second one must not save the silenced state
+    if not state:
+        mutes = saved_mutes()
+        state = {
+            "settings": {name: get_setting(name) for name in SETTINGS},
+            "mutes": {key: mutes.get(key, False) for key in MUTED_STREAMS.values()},
+        }
+    state["active"] = True
+    write_json(STATE_FILE, state)
+
+    failures = {}
+    for name in SETTINGS:
+        attempt(failures, name, set_setting, name, False)
+    set_mutes(failures, dict.fromkeys(MUTED_STREAMS.values(), True))
+    wait_for_chrome(failures, True)
+    return failures
+
+
+def turn_off():
+    state = read_json(STATE_FILE)
+    if not state:
+        return {}
+    state["active"] = False
+    write_json(STATE_FILE, state)
+
+    failures = {}
+    for name in SETTINGS:
+        attempt(failures, name, set_setting, name, state["settings"][name])
+    set_mutes(failures, state["mutes"])
+    # Chrome keeps no saved values here, so only the parts above need another try
+    if not failures:
+        STATE_FILE.unlink()
+    wait_for_chrome(failures, False)
+    return failures
+
+
+def check():
+    """The problem of each part, or None for the parts that are fine."""
+    state = read_json(STATE_FILE)
+    if not state:
+        return {CHROME: chrome_problem(False)}
+    active = state["active"]
+    mutes = saved_mutes()
+    problems = {}
+    for name in SETTINGS:
+        expected = False if active else state["settings"][name]
+        problems[name] = None if get_setting(name) == expected else "not silenced" if active else "not restored"
+    for name, key in MUTED_STREAMS.items():
+        expected = True if active else state["mutes"].get(key, False)
+        problems[name] = None if mutes.get(key, False) == expected else "not muted" if active else "not restored"
+    problems[CHROME] = chrome_problem(active)
+    return problems
+
+
+def print_status():
+    print("Interview mode:", "ON" if is_active() else "OFF")
+    problems = check()
+    for name, problem in problems.items():
+        print(f"  {'CHECK' if problem else 'ok':<6}{name}{': ' + problem if problem else ''}")
+    return 1 if any(problems.values()) else 0
+
+
+def deck_label():
+    with open_lock() as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "WAIT"
+        state = read_json(STATE_FILE)
+        if not state:
+            # The mode is off and restored. A missing extension matters only when the mode is on.
+            return "OFF"
+        return "CHECK" if any(check().values()) else "ON" if state["active"] else "OFF"
+
+
+def open_lock():
+    RUNTIME_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return open(LOCK_FILE, "a")
+
+
+def change(command):
+    with open_lock() as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Still working on the last change.", file=sys.stderr)
+            return 1
+        turning_on = command == "on" or (command == "toggle" and not is_active())
+        failures = turn_on() if turning_on else turn_off()
+    print("Interview mode:", "ON" if turning_on else "OFF")
+    for name, problem in failures.items():
+        print(f"  CHECK {name}: {problem}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+# --- Native messaging host, started by Chrome
+
+
+def encode_message(message):
+    body = json.dumps(message).encode()
+    return struct.pack("=I", len(body)) + body
+
+
+def read_exactly(descriptor, size):
+    data = b""
+    while len(data) < size:
+        part = os.read(descriptor, size - len(data))
+        if not part:
+            return None
+        data += part
+    return data
+
+
+def read_message(descriptor):
+    header = read_exactly(descriptor, 4)
+    if header is None:
+        return None
+    body = read_exactly(descriptor, struct.unpack("=I", header)[0])
+    return None if body is None else json.loads(body)
+
+
+def serve_chrome(stdin=0, stdout=1, poll_seconds=0.5):
+    sent = None
+    try:
+        while True:
+            active = is_active()
+            if active != sent:
+                os.write(stdout, encode_message({"active": active}))
+                sent = active
+            if select.select([stdin], [], [], poll_seconds)[0]:
+                message = read_message(stdin)
+                if message is None:  # Chrome closed the connection
+                    return 0
+                write_json(CHROME_FILE, {"active": message["applied"], "pid": os.getpid()})
+    except BrokenPipeError:
+        return 0
+    finally:
+        if (read_json(CHROME_FILE) or {}).get("pid") == os.getpid():
+            CHROME_FILE.unlink()
+
+
+def main(arguments):
+    command = arguments[0] if arguments else ""
+    if command.startswith("chrome-extension://"):
+        return serve_chrome()
+    if len(arguments) == 1 and command in ("on", "off", "toggle"):
+        return change(command)
+    if arguments == ["status"]:
+        return print_status()
+    if arguments == ["deck"]:
+        print(deck_label())
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -74,6 +74,44 @@
                     ]
                 }
             }
+        },
+        "1x1": {
+            "states": {
+                "0": {
+                    "actions": [
+                        {
+                            "id": "com_core447_OSPlugin::RunCommand",
+                            "settings": {
+                                "command": "/home/islomar/.dotfiles/scripts/interview-mode deck",
+                                "detached": false,
+                                "display_output": true,
+                                "clear_output": false,
+                                "auto_run": 2,
+                                "label_position": "bottom"
+                            }
+                        },
+                        {
+                            "id": "com_core447_OSPlugin::RunCommand",
+                            "settings": {
+                                "command": "/home/islomar/.dotfiles/scripts/interview-mode toggle",
+                                "detached": true
+                            }
+                        }
+                    ],
+                    "image-control-action": null,
+                    "label-control-actions": [
+                        null,
+                        null,
+                        0
+                    ],
+                    "background-control-action": 0,
+                    "media": {
+                        "path": "/home/islomar/.dotfiles/images/StreamDeckIcons/Large/bell-slash.solid.png",
+                        "size": 0.55,
+                        "valign": -0.65
+                    }
+                }
+            }
         }
     }
 }

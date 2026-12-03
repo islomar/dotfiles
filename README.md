@@ -20,6 +20,7 @@
   - [YubiKey](#yubikey)
   - [Claude Desktop: MarkItDown MCP server](#claude-desktop-markitdown-mcp-server)
   - [How to set up my Stream Deck Mini](#how-to-set-up-my-stream-deck-mini)
+    - [Interview mode](#interview-mode)
     - [ydotool](#ydotool)
   - [Wacom tablet](#wacom-tablet)
     - [Installation](#installation)
@@ -289,6 +290,7 @@ Usage and limits:
   locked on later presses until that app exits.
   The notification and `encrypted-folders status` name that app and its PID.
   The usual culprit is a GNOME image loader (`glycin-*`) left over from a thumbnail; `kill <pid>` frees the folder.
+- The bell key on Page 4 runs `scripts/interview-mode`. See [Interview mode](#interview-mode).
 - `export_apps.sh` exports the current pages to `apps/streamcontroller/`.
 - StreamController adds its own autostart entry.
 - Focus the browser tab that plays sound: [`apps/focus-audible-tab-extension`](./apps/focus-audible-tab-extension/README.md).
@@ -305,6 +307,34 @@ Usage and limits:
 - Icons:
   - <https://www.flaticon.com/authors/anggara/color-lineal-color?author_id=1427&type=standard>
   - <https://www.dropbox.com/s/a1zt9q4tv47sam4/72.zip?dl=0>
+
+### Interview mode
+
+[`interview-mode`](./scripts/interview-mode) silences the laptop before an interview. A press on the bell key turns it on or off.
+It stays on until the next press, also after a restart.
+
+| Part | What happens |
+|---|---|
+| GNOME | Do Not Disturb is on. Event sounds are off. |
+| Slack, Telegram, Discord, Firefox, Claude Code sounds | Muted, also for sounds that start later. |
+| Chrome | Every tab is muted except Meet, Teams and Zoom. |
+
+Turning it off puts back the previous state: what was already muted stays muted.
+
+- The key shows `OFF`, `ON`, `WAIT` during a change, or `CHECK` when a part failed. `interview-mode status` names that part.
+- Critical notifications still appear, because GNOME shows them during Do Not Disturb. The UPS alerts are critical.
+- To hear a muted Chrome tab, click the Interview Mode icon in the toolbar while that tab is open.
+- Do not take a call in Firefox, Slack, Discord or Telegram with this mode on: they are muted.
+- Chrome does not run the extension in Incognito windows unless you allow it in the extension details.
+- Not covered: the phone, the Slack status and the unread badges on the dock.
+
+Chrome plays all tabs from one process, so only an extension can mute one tab.
+To install it, run `install-home-files.sh`, open `chrome://extensions`, turn on **Developer mode**,
+click **Load unpacked** and select [`apps/interview-mode-extension`](./apps/interview-mode-extension).
+Do not move or delete that folder. Chrome starts `interview-mode` itself and talks to it through
+[native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), with no network port.
+
+`make test` runs the tests of the script and the extension.
 
 ### ydotool
 

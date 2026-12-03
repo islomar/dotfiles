@@ -1,0 +1,7 @@
+{
+  "name": "com.islomar.interview_mode",
+  "description": "Tells the Interview Mode extension when interview mode changes",
+  "path": "@HOME@/.dotfiles/scripts/interview-mode",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://dfeglpnioeghafmbmnagcbgegjmcocal/"]
+}

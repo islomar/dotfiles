@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Interview Mode",
+  "version": "1.0.0",
+  "description": "Mutes every tab except Meet, Teams and Zoom while interview mode is on.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6jHYBOyU0fynWJ6uofg8eh09WtiAEkQB/kaSKoXUwkbKj0eODWcY5wS+CxI5XG8qOlPDnHsjz63iay09I/ddbfh83F5KNqrX2sCDGQims82mmmkl+Z7hyR4gyLjb/GIF1tF/MO8Lvjaio0AHwh64zDN4GE3aXsOqc+1cuEwxe0YNoGCQJEWuXqJr5wo0MQtbYKvN6NzGTW3T3ihZHt50axAXD1JbUXTql9+9xdPgZDd6OSViVnJARDrqjiRg3upGZaFQshIk0Y06IRyBaPb/C33ug7muBu9p+MnXQQUc1XdgUnozxW0GScMzcabNWTDhHVQjW3xL+o4uSSJgRstApwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabs", "storage", "nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Interview Mode: keep the sound of this tab",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  }
+}
