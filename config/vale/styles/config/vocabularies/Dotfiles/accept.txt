@@ -280,3 +280,14 @@ OAuth
 Colab
 typings
 Ferro
+Adzic
+Artola
+[Cc]arpaccio
+Cockburn
+Cohn
+Gojko
+Kerievsky
+Kniberg
+[Oo]vercomplicating
+Pipito
+Reinertsen
