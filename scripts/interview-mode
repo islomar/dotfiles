@@ -6,7 +6,9 @@ Usage:
   interview-mode off      Put back what "on" changed
   interview-mode toggle   Switch between on and off
   interview-mode status   Show each part, and which one failed
-  interview-mode deck     Print OFF, ON, CHECK or WAIT for a Stream Deck key
+  interview-mode deck [<page> <column>,<row>]
+                          Print OFF, ON, CHECK or WAIT for a Stream Deck key. With the place of the key,
+                          also set its icon: a crossed-out bell for ON, a plain bell for OFF and CHECK
 
 Critical notifications, such as the UPS ones, still appear: GNOME shows them during Do Not Disturb.
 
@@ -40,6 +42,11 @@ WIREPLUMBER_FILE = HOME / ".local/state/wireplumber/stream-properties"
 GSETTINGS = "/usr/bin/gsettings"
 PACTL = "/usr/bin/pactl"
 PAPLAY = "/usr/bin/paplay"
+BUSCTL = "/usr/bin/busctl"
+
+ICONS = pathlib.Path(__file__).resolve().parent.parent / "images/StreamDeckIcons/Large"
+BELL = ICONS / "bell.solid.png"
+CROSSED_BELL = ICONS / "bell-slash.solid.png"
 
 SETTINGS = {
     "Do Not Disturb": ("org.gnome.desktop.notifications", "show-banners"),
@@ -285,6 +292,23 @@ def deck_label():
         return "CHECK" if any(check().values()) else "ON" if state["active"] else "OFF"
 
 
+def call_streamcontroller(method, signature, *arguments):
+    name = "com.core447.StreamController"
+    path = "/com/core447/StreamController"
+    return json.loads(run(BUSCTL, "--user", "--json=short", "call", name, path, name, method, signature, *arguments))["data"][0]
+
+
+def update_icon(label, page, position):
+    if label == "WAIT":
+        return
+    icon = CROSSED_BELL if label == "ON" else BELL
+    # StreamController keeps its own copy of the image, with the same file name
+    current = pathlib.Path(call_streamcontroller("GetIcon", "ssi", page, position, "0")).name
+    # Any other image means that another key now sits in this place
+    if current in (BELL.name, CROSSED_BELL.name) and current != icon.name:
+        call_streamcontroller("SetIcon", "ssis", page, position, "0", str(icon))
+
+
 def open_lock():
     RUNTIME_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     return open(LOCK_FILE, "a")
@@ -359,8 +383,14 @@ def main(arguments):
         return change(command)
     if arguments == ["status"]:
         return print_status()
-    if arguments == ["deck"]:
-        print(deck_label())
+    if command == "deck" and len(arguments) in (1, 3):
+        label = deck_label()
+        if len(arguments) == 3:
+            failures = {}
+            attempt(failures, "icon", update_icon, label, *arguments[1:])
+            for problem in failures.values():
+                print(f"Could not update the icon: {problem}", file=sys.stderr)
+        print(label)
         return 0
     print(__doc__.strip(), file=sys.stderr)
     return 2

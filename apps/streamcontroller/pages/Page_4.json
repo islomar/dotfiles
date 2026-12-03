@@ -82,7 +82,7 @@
                         {
                             "id": "com_core447_OSPlugin::RunCommand",
                             "settings": {
-                                "command": "/home/islomar/.dotfiles/scripts/interview-mode deck",
+                                "command": "/home/islomar/.dotfiles/scripts/interview-mode deck Page_4 1,1",
                                 "detached": false,
                                 "display_output": true,
                                 "clear_output": false,
@@ -106,7 +106,7 @@
                     ],
                     "background-control-action": 0,
                     "media": {
-                        "path": "/home/islomar/.dotfiles/images/StreamDeckIcons/Large/bell-slash.solid.png",
+                        "path": "/home/islomar/.dotfiles/images/StreamDeckIcons/Large/bell.solid.png",
                         "size": 0.55,
                         "valign": -0.65
                     }

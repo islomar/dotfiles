@@ -107,6 +107,31 @@ class InterviewModeTest(unittest.TestCase):
             self.script.fcntl.flock(lock, self.script.fcntl.LOCK_EX)
             self.assertEqual(self.script.deck_label(), "WAIT")
 
+    def icon_after(self, label, current):
+        """The icon that update_icon sets, or None when it leaves the key alone."""
+        calls = []
+
+        def fake_call(method, signature, *arguments):
+            calls.append((method, arguments))
+            return f"/copy/{current}"
+
+        with mock.patch.object(self.script, "call_streamcontroller", fake_call):
+            self.script.update_icon(label, "Page_4", "1,1")
+        icons = [pathlib.Path(arguments[-1]) for method, arguments in calls if method == "SetIcon"]
+        self.assertTrue(all(icon.is_file() for icon in icons))
+        return icons[0].name if icons else None
+
+    def test_the_bell_is_crossed_out_only_when_the_mode_is_on(self):
+        bell, crossed = "bell.solid.png", "bell-slash.solid.png"
+        self.assertEqual(self.icon_after("ON", bell), crossed)
+        self.assertEqual(self.icon_after("OFF", crossed), bell)
+        self.assertEqual(self.icon_after("CHECK", crossed), bell)
+        for label, current in (("ON", crossed), ("OFF", bell), ("CHECK", bell), ("WAIT", bell), ("WAIT", crossed)):
+            self.assertIsNone(self.icon_after(label, current))
+
+    def test_the_icon_of_another_key_is_left_alone(self):
+        self.assertIsNone(self.icon_after("ON", "lock.solid.png"))
+
     def test_the_calls_are_never_muted(self):
         names = " ".join(self.script.MUTED_STREAMS.values()).lower()
         self.assertNotIn("chrome", names)

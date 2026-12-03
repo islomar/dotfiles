@@ -322,6 +322,8 @@ It stays on until the next press, also after a restart.
 Turning it off puts back the previous state: what was already muted stays muted.
 
 - The key shows `OFF`, `ON`, `WAIT` during a change, or `CHECK` when a part failed. `interview-mode status` names that part.
+- The bell is crossed out only when the key shows `ON`. The key passes its page and position to the script:
+  if you move it, change `Page_4 1,1` in its command.
 - Critical notifications still appear, because GNOME shows them during Do Not Disturb. The UPS alerts are critical.
 - To hear a muted Chrome tab, click the Interview Mode icon in the toolbar while that tab is open.
 - Do not take a call in Firefox, Slack, Discord or Telegram with this mode on: they are muted.
