@@ -137,7 +137,7 @@ alias cdt="cd $HOME/tmp"
 alias cddot="cd $HOME/workspace/dotfiles"
 alias cdd="cd $HOME/Downloads"
 alias cdb="cd $HOME/workspace/islomar.github.io"
-alias cdwc="cd $HOME/workspace/corporate-hotel-booking-software-factory"
+alias cdwc="cd $HOME/workspace/corporate-hotel-booking"
 # bat queries the terminal background and picks the matching theme
 export BAT_THEME_DARK="Monokai Extended"
 export BAT_THEME_LIGHT="GitHub"
