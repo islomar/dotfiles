@@ -296,3 +296,4 @@ GeePaw
 [Ee]nqueu(e|es|ed|eing|ing)
 [Ii]dempotency
 [Ee]nums?
+Bew
