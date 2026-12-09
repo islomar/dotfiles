@@ -304,3 +304,4 @@ Martinelli
 sectionized
 pytest
 Chiaradia
+actionlint
