@@ -78,10 +78,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 
 ### This repository
 
-- [ ] **Skip host dependency installs in a repository that uses a sandbox container** (`scripts/install-dependencies-on-change.sh`, `hooks/post-merge`, `hooks/post-rewrite`)
-  - Found on 2026-12-09: a merge in a worktree ran `npm ci` and `uv sync` on the host.
-    A repository that runs installs only in its container (for example, it has `.devcontainer/run`) must not get host installs: they run package install scripts outside the sandbox.
-  - Test: a merge that changes a lockfile in such a repository installs nothing on the host; in other repositories the installs still run.
 - [ ] **Finish testing interview mode** (`scripts/interview-mode`; README, section "Interview mode")
   - Tested on 2026-12-03: the Stream Deck key, Chrome tabs, a Meet call, Zoom and a Claude Code sound.
   - With the key on `ON`, a message in Slack, Telegram and Discord must make no sound and show no banner. Check that each message arrived.
@@ -114,6 +110,9 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Skip host dependency installs in a repository that uses a sandbox container** (`scripts/install-dependencies-on-change.sh`). 2026-12-09.
+  - The script does nothing when the repository or worktree has `.devcontainer/run`.
+  - Tests in `tests/test_install_dependencies_on_change.py`.
 - [x] **Fix the pre-push hook on large pushes** (`scripts/detect-push-without-tests.sh`). Discarded 2026-12-09.
   - The user does not make pushes large enough to reach the 128 KiB limit.
 - [x] **Remove the dead `config/claude/*` exclusion** (`scripts/generate-markdown-toc.sh`). 2026-12-09.

@@ -2,10 +2,18 @@
 #
 # Installs dependencies and rebuilds when dependency files changed between <old-rev> and HEAD.
 # Called by the post-merge and post-rewrite hooks.
+# Does nothing in a repository that has .devcontainer/run.
 #
 # Usage: install-dependencies-on-change.sh <old-rev>
 #
 set -euo pipefail
+
+# A repository with .devcontainer/run installs its dependencies only inside its container.
+# A host install would run package install scripts outside that sandbox, so nothing runs here.
+if [[ -f "$(git rev-parse --show-toplevel)/.devcontainer/run" ]]; then
+	echo " * .devcontainer/run found: dependencies install only inside the container, host install skipped"
+	exit 0
+fi
 
 changed_files="$(git diff-tree -r --name-only --no-commit-id "$1" HEAD)"
 
