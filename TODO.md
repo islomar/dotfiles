@@ -89,9 +89,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 - [ ] **Chain more hook types** (`hooks/`, `scripts/run-local-git-hook.sh`)
   - Repositories with their own `commit-msg` or `prepare-commit-msg` in `.git/hooks` stop running them under the global `core.hooksPath`.
   - Add a hook file and a script for each, following the pattern of the other four hooks.
-- [ ] **Fix the pre-push hook on large pushes** (`scripts/detect-push-without-tests.sh`)
-  - It passes the file list as one argument. Above 128 KiB the script fails with `Argument list too long` and blocks the push.
-  - Pass the list on stdin or in a temporary file.
 - [ ] **Check that the Claude Code settings symlink survives a settings change** (the file is in the private repository)
   - After the next "always allow" answer or `/config` change, run `readlink ~/.claude/settings.json`.
   - Empty output means Claude Code replaced the link with a regular file.
@@ -117,6 +114,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Fix the pre-push hook on large pushes** (`scripts/detect-push-without-tests.sh`). Discarded 2026-12-09.
+  - The user does not make pushes large enough to reach the 128 KiB limit.
 - [x] **Remove the dead `config/claude/*` exclusion** (`scripts/generate-markdown-toc.sh`). 2026-12-09.
   - The `.agents/skills` exclusion stays.
 - [x] **Archive 86 more repositories** chosen by the user from the 96 with no commit in 12 months. 2026-11-15.
