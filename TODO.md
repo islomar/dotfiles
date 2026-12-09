@@ -96,9 +96,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - After the next "always allow" answer or `/config` change, run `readlink ~/.claude/settings.json`.
   - Empty output means Claude Code replaced the link with a regular file.
     Then move the new content back into the repository and restore the link.
-- [ ] **Remove the dead `config/claude/*` exclusion** (`scripts/generate-markdown-toc.sh`)
-  - The agent instructions moved to `ai-office` on 2026-11-15 (`c187bca`), so `config/claude/` no longer exists.
-  - Delete the exclusion and its comment. Keep the `.agents/skills` exclusion.
 
 ### GitHub repositories
 
@@ -120,6 +117,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Remove the dead `config/claude/*` exclusion** (`scripts/generate-markdown-toc.sh`). 2026-12-09.
+  - The `.agents/skills` exclusion stays.
 - [x] **Archive 86 more repositories** chosen by the user from the 96 with no commit in 12 months. 2026-11-15.
   - The user keeps the other 10 active.
 - [x] **Upgrade `my-nvc-app` to Expo SDK 58**. 2026-11-15, `f206faa`.
