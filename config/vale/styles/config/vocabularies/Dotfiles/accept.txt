@@ -306,3 +306,6 @@ pytest
 Chiaradia
 actionlint
 Geb
+Vallez
+Stryker
+trikitrok
