@@ -33,6 +33,10 @@ fi
 mkdir -p "$HOME/.config/environment.d"
 ln -sf "$HOME/.dotfiles/config/environment.d/999-jetbrains-toolbox.conf" "$HOME/.config/environment.d/999-jetbrains-toolbox.conf"
 
+# OpenCode global config: default model, MCP servers and providers. API keys stay in environment variables.
+mkdir -p "$HOME/.config/opencode"
+ln -sf "$HOME/.dotfiles/config/opencode/opencode.json" "$HOME/.config/opencode/opencode.json"
+
 # Global agent instructions live in ~/workspace/ai-office/instructions.
 # Its Makefile links them into Claude Code, Codex, OpenCode, Pi, Copilot CLI and Gemini CLI.
 if [[ -f "$HOME/workspace/ai-office/Makefile" ]]; then
