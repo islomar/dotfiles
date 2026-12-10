@@ -19,14 +19,15 @@ update_toc_in_markdown_files() {
 
 # .agents/skills/ holds skills installed by the skills CLI: a change there breaks the hash
 # in skills-lock.json, and the next update reverts it. They are maintained in their source repository.
+# -z keeps non-ASCII and space-containing paths unquoted and whole.
 detect_changed_files() {
-	git diff --cached --name-only --diff-filter=ACMRT -- '*.md' '*.markdown' ':(exclude).agents/skills'
+	git diff -z --cached --name-only --diff-filter=ACMRT -- '*.md' '*.markdown' ':(exclude).agents/skills'
 }
 
 update_table_of_contents() {
 	local markdown_file
 
-	while IFS= read -r markdown_file; do
+	while IFS= read -r -d '' markdown_file; do
 		[[ -n "$markdown_file" ]] || continue
 		npx --no-install doctoc "$markdown_file"
 		decode_toc_anchors "$markdown_file"
