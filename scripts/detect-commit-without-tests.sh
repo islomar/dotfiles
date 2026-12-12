@@ -17,6 +17,11 @@ function main {
 }
 
 function get_staged_files {
+  # A merge commit brings in changes that were checked when they were committed
+  if git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+    exit 0
+  fi
+
   STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
 
   if [ -z "$STAGED_FILES" ]; then

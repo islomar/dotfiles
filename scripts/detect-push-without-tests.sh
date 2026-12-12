@@ -32,7 +32,8 @@ function get_pushed_files {
       # New branch: only commits not already on any remote
       COMMIT_RANGE=("$local_sha" --not --remotes)
     else
-      COMMIT_RANGE=("$remote_sha..$local_sha")
+      # Commits already on any remote, such as those a merge brings in, were checked when they were pushed
+      COMMIT_RANGE=("$remote_sha..$local_sha" --not --remotes)
     fi
 
     PUSHED_FILES+=$(git log --format= --name-only --diff-filter=ACMR "${COMMIT_RANGE[@]}")$'\n'
