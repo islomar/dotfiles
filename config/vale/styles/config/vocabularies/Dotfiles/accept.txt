@@ -312,3 +312,5 @@ trikitrok
 backpressure
 deduplication
 Kesseler
+tldraw
+Wispr
