@@ -316,3 +316,4 @@ tldraw
 Wispr
 [Aa]ido
 tdd
+Upstash
