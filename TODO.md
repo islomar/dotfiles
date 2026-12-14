@@ -96,6 +96,8 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - CI, bundles and Docker pass, but nobody has run SDK 58 on a device. Check the EAS build result on expo.dev.
 - [ ] **Follow the SkillSpector pull request until it is merged** (<https://github.com/NVIDIA/SkillSpector/pull/1268>)
   - CI green on 2026-12-03, waiting for maintainer review.
+- [ ] **Remove a stale table of contents from a project skill**
+  - The repository and its workflow are in the private to-do file.
 
 ### Personal
 
