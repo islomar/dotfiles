@@ -17,11 +17,11 @@ update_toc_in_markdown_files() {
 	detect_changed_files | update_table_of_contents
 }
 
-# .agents/skills/ holds skills installed by the skills CLI: a change there breaks the hash
-# in skills-lock.json, and the next update reverts it. They are maintained in their source repository.
+# .agents/ and .claude/ hold agent prompts: skills, commands and subagents. A table of contents
+# there is noise in the prompt, and in an installed skill it also breaks the hash in skills-lock.json.
 # -z keeps non-ASCII and space-containing paths unquoted and whole.
 detect_changed_files() {
-	git diff -z --cached --name-only --diff-filter=ACMRT -- '*.md' '*.markdown' ':(exclude).agents/skills'
+	git diff -z --cached --name-only --diff-filter=ACMRT -- '*.md' '*.markdown' ':(exclude).agents' ':(exclude).claude'
 }
 
 update_table_of_contents() {
