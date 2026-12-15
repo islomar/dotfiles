@@ -315,9 +315,8 @@ Kesseler
 tldraw
 Wispr
 [Aa]ido
-tdd
+(?:TDD|tdd)
 Upstash
-TDD
 [Pp]rerender
 Glassdoor
 supertest
