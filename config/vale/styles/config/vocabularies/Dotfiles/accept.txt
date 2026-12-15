@@ -324,3 +324,5 @@ regexes
 referer
 middlewares
 allowlist
+Sandro
+Mancuso
