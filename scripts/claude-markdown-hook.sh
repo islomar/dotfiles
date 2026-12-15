@@ -31,7 +31,9 @@ command -v rumdl >/dev/null 2>&1 || exit 0
 
 # rumdl looks for a project config from the working directory.
 cd "$(dirname "$file")" || exit 0
-if ! output="$(rumdl check --fix "$file" 2>&1)"; then
+# Without --cache-dir, rumdl writes .rumdl_cache into the working directory, such as a skill folder.
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+if ! output="$(rumdl check --fix --cache-dir "$repo_root/.rumdl_cache" "$file" 2>&1)"; then
 	printf 'rumdl found issues it could not fix in %s:\n%s\n' "$file" "$output" >&2
 	exit 2
 fi
