@@ -75,6 +75,16 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
     It acts as if the battery were critical: it sets `FSD` on the UPS and runs `/sbin/shutdown -h +0`.
   - Done when the laptop shuts down cleanly, the UPS outputs come back on, and after boot `systemctl is-active nut-monitor` prints `active`.
   - Also unplug the UPS for 20 seconds once, to check that `notify-ups-office` shows "on battery" and "mains power back".
+- [ ] **Find the cause of Chrome freezes where the mouse moves but clicks do nothing**
+  - Other windows keep responding during a freeze.
+  - 2026-12-15: a 2-hour CPU log showed the Chrome browser process above one core for up to 10 s while pages load.
+  - 2026-12-16: during a freeze the browser process was idle, and gnome-shell logged
+    `Buggy client caused popup to be placed outside of parent window`.
+    Hypothesis: a hidden Wayland popup holds the input grab.
+  - Next freeze: press Esc first, note the time and what was just clicked,
+    then check `journalctl --since "-5 min" | grep "Buggy client"`.
+  - If Esc frees it: try Chrome under X11 (`--ozone-platform=x11`) for a few days.
+    Otherwise open Chrome's Task Manager (Shift+Esc) right after the freeze and sort by CPU.
 
 ### This repository
 
