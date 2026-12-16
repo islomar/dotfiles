@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# Git runs this after the commit message is written. A non-zero exit blocks the commit.
+# Skip with: git commit --no-verify
+# All logic lives in scripts/commit-msg.sh. This file only forwards the arguments.
+# https://git-scm.com/docs/githooks#_commit_msg
+#
+set -euo pipefail
+
+hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec bash "$hook_dir/../scripts/commit-msg.sh" "$@"

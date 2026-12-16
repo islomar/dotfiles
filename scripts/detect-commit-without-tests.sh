@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# To be configured as a pre-commit hook
+# Called by the commit-msg hook (scripts/commit-msg.sh) with the message file.
 # Rejects commits that add/modify source files
 # without also adding/modifying corresponding test files.
 # This encourages developers to include tests with their changes.
@@ -9,11 +9,23 @@
 
 set -euo pipefail
 
+REFACTOR_SUBJECT_PATTERN='^refactor(\([^)]*\))?!?: '
+
 function main {
+  skip_refactoring "${1:-}"
   get_staged_files
   PWD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   "$PWD/detect-files-without-tests.sh" "$STAGED_FILES" "pre-commit"
   exit 0
+}
+
+# A refactoring changes no behaviour, so it needs no new test.
+# The commit-msg hook passes the message file; the subject line decides.
+function skip_refactoring {
+  local message_file="$1"
+  if [[ -n "$message_file" && "$(head -n 1 "$message_file")" =~ $REFACTOR_SUBJECT_PATTERN ]]; then
+    exit 0
+  fi
 }
 
 function get_staged_files {
@@ -29,4 +41,4 @@ function get_staged_files {
   fi
 }
 
-main
+main "$@"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# To be configured as a pre-commit or pre-push hook
+# Called by the commit-msg and pre-push hooks
 # Rejects commits/pushes that add/modify source files
 # without also adding/modifying corresponding test files.
 # This encourages developers to include tests with their changes.
@@ -23,7 +23,7 @@ ELIXIR_ERROR_MESSAGE="   Please include at least one test file matching:\n     *
 JS_TS_IGNORE_PATTERN='(\.config\.|\.eslintrc|\.prettierrc|jest\.|vite\.|webpack\.|rollup\.|babel\.|tsconfig|\.d\.ts$|/node_modules/|\.storybook/|\.stories\.|/scripts/|/migrations/|/types/|/constants/|/index\.(js|jsx|ts|tsx)$)'
 ELIXIR_IGNORE_PATTERN='(\.config\.|\.formatter\.|\.credo\.|\.dialyzer\.|\.exs$|/test_helpers/|/migrations/|/scripts/|/types/|/constants/|/index\.(ex|exs)$)'
 
-PRE_COMMIT_ERROR_MESSAGE="❌  pre-commit: No test files found in this commit!"
+PRE_COMMIT_ERROR_MESSAGE="❌  commit-msg: No test files found in this commit! A refactor: commit needs none."
 PRE_PUSH_ERROR_MESSAGE="❌  pre-push: No test files found in commits being pushed!"
 
 # Optional file at the repository root: one extended regex per line, matched against paths relative to the root.

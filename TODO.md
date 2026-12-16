@@ -83,8 +83,9 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - With the key on `ON`, a message in Slack, Telegram and Discord must make no sound and show no banner. Check that each message arrived.
   - If an app does make a sound, run `pactl -f json list sink-inputs` while it plays and add its name to `MUTED_STREAMS`.
 - [ ] **Chain more hook types** (`hooks/`, `scripts/run-local-git-hook.sh`)
-  - Repositories with their own `commit-msg` or `prepare-commit-msg` in `.git/hooks` stop running them under the global `core.hooksPath`.
-  - Add a hook file and a script for each, following the pattern of the other four hooks.
+  - Repositories with their own `prepare-commit-msg` in `.git/hooks` stop running it under the global `core.hooksPath`.
+  - Add a hook file and a script for it, following the pattern of the other five hooks.
+  - `commit-msg` chains since 2026-12-16.
 - [ ] **Check that the Claude Code settings symlink survives a settings change** (the file is in the private repository)
   - After the next "always allow" answer or `/config` change, run `readlink ~/.claude/settings.json`.
   - Empty output means Claude Code replaced the link with a regular file.

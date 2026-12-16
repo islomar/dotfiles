@@ -98,31 +98,35 @@ The script holds all the logic.
 | Hook | Git runs it | Script | What the script runs | Can block |
 |---|---|---|---|---|
 | `pre-commit` | Before a commit | [`pre-commit.sh`](./scripts/pre-commit.sh) | The checks below | Yes |
+| `commit-msg` | After you write the commit message | [`commit-msg.sh`](./scripts/commit-msg.sh) | [`detect-commit-without-tests.sh`](./scripts/detect-commit-without-tests.sh) | Yes |
 | `pre-push` | Before a push | [`pre-push.sh`](./scripts/pre-push.sh) | [`detect-push-without-tests.sh`](./scripts/detect-push-without-tests.sh) | Yes |
 | `post-merge` | After a merge or a fast-forward pull | [`post-merge.sh`](./scripts/post-merge.sh) | [`install-dependencies-on-change.sh`](./scripts/install-dependencies-on-change.sh) | No |
 | `post-rewrite` | After a rebase or `commit --amend` | [`post-rewrite.sh`](./scripts/post-rewrite.sh) | `install-dependencies-on-change.sh`, on rebase only | No |
 
-`scripts/pre-commit.sh` runs four checks:
+`scripts/pre-commit.sh` runs three checks:
 
 1. [`detect-secrets.sh`](./scripts/detect-secrets.sh) rejects a commit when [gitleaks](https://github.com/gitleaks/gitleaks)
    finds a secret in the staged changes. It only warns when gitleaks is not installed.
-2. [`detect-commit-without-tests.sh`](./scripts/detect-commit-without-tests.sh) rejects a commit that changes
-   JS/TS or Elixir source files without a test file.
-   `pre-push` runs the same check on the pushed commits. A repository can leave paths out of it with a
-   `.no-tests-ignore` file at its root: one extended regex per line, matched against paths relative to the root.
-   The check skips blank lines and lines that start with `#`. This repository's [`.no-tests-ignore`](./.no-tests-ignore)
-   leaves out `^apps/`.
-3. [`generate-markdown-toc.sh`](./scripts/generate-markdown-toc.sh) updates the doctoc table of contents
+2. [`generate-markdown-toc.sh`](./scripts/generate-markdown-toc.sh) updates the doctoc table of contents
    in staged Markdown files and stages the result. It decodes percent-encoded anchors (`#d%C3%ADa` to `#día`),
    because rumdl only accepts the decoded form.
-4. [`check-markdown.sh --staged`](./scripts/check-markdown.sh) runs rumdl and Vale on staged Markdown files.
+3. [`check-markdown.sh --staged`](./scripts/check-markdown.sh) runs rumdl and Vale on staged Markdown files.
    rumdl fixes what it can and stages the fixes. Vale only reports: it blocks the commit only when it cannot run.
    Vale uses the repository's `.vale.ini` if present, otherwise [`config/vale/.vale.ini`](./config/vale/.vale.ini).
 
-Checks 3 and 4 change files, so they run only in my own repositories.
+Checks 2 and 3 change files, so they run only in my own repositories.
 [`is-own-repository.sh`](./scripts/is-own-repository.sh) decides: a repository is someone else's when its `origin`
 or `upstream` remote belongs to an account that is not in its `OWN_ACCOUNTS` list.
 To override it in one repository, run `git config dotfiles.ownRepository true` (or `false`) there.
+
+`scripts/commit-msg.sh` runs [`detect-commit-without-tests.sh`](./scripts/detect-commit-without-tests.sh),
+which rejects a commit that changes JS/TS or Elixir source files without a test file.
+It lets a commit through when its subject starts with `refactor:` or `refactor(scope):`, because a refactoring changes no behaviour.
+It runs in `commit-msg` because `pre-commit` cannot see the message.
+`pre-push` runs the same check on the pushed commits, with no exception for refactorings.
+A repository can leave paths out of both checks with a `.no-tests-ignore` file at its root: one extended regex per line,
+matched against paths relative to the root. The check skips blank lines and lines that start with `#`.
+This repository's [`.no-tests-ignore`](./.no-tests-ignore) leaves out `^apps/`.
 
 `install-dependencies-on-change.sh` compares the commit before the pull with `HEAD`
 and runs one command per changed dependency file:
@@ -147,8 +151,8 @@ Both run the same dependency check.
 Git skips `.git/hooks` when `core.hooksPath` has a value.
 Each hook script calls [`scripts/run-local-git-hook.sh`](./scripts/run-local-git-hook.sh) at the end,
 which runs the repository's own hook of the same name, if present.
-This covers `pre-commit`, `pre-push`, `post-merge` and `post-rewrite` only.
-Other hooks in `.git/hooks`, such as `commit-msg`, do not run.
+This covers `pre-commit`, `commit-msg`, `pre-push`, `post-merge` and `post-rewrite` only.
+Other hooks in `.git/hooks`, such as `prepare-commit-msg`, do not run.
 
 ### Requirements
 
