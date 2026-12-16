@@ -326,3 +326,6 @@ middlewares
 allowlist
 Sandro
 Mancuso
+mypy
+mutmut
+watchfiles
