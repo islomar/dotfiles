@@ -1,0 +1,237 @@
+#!/usr/bin/python3 -I
+"""Collect evidence about Chrome freezes: the mouse moves, but clicks in Chrome do nothing.
+
+Usage:
+  chrome-freeze record     Every 2 s, log the CPU of the Chrome browser and GPU processes,
+                           and of any other Chrome process above 20 %. Runs as chrome-freeze-recorder.service
+  chrome-freeze snapshot   Run during a freeze. Save the CPU, state and kernel wait point of each thread of
+                           the browser, GPU and busiest tab processes, the last 3 minutes of the recorder log
+                           and of the journal. Also runs as chrome-freeze-snapshot, and from a Stream Deck key
+
+Files go to ~/.local/state/chrome-freeze/. The CPU figures come from two readings of /proc,
+because the %CPU of ps is an average over the whole life of the process.
+The journal lines name the focused window only while StreamController runs: it logs "ForegroundWindow".
+"""
+import datetime
+import logging
+import logging.handlers
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+PROC = pathlib.Path("/proc")
+STATE_DIR = pathlib.Path.home() / ".local/state/chrome-freeze"
+RECORDER_LOG = STATE_DIR / "recorder.log"
+SNAPSHOT_DIR = STATE_DIR / "snapshots"
+TICKS_PER_SECOND = os.sysconf("SC_CLK_TCK")
+INTERVAL_SECONDS = 2.0
+BUSY_PERCENT = 20
+ALWAYS_SHOWN = ("browser", "gpu")
+LOOKBACK = "-3min"
+NOT_CHROME = set()  # Process IDs already read, to skip their command line on the next reading.
+JOURNAL_PATTERN = re.compile(r"gnome-shell|chrome|Buggy client|ForegroundWindow|mutter", re.IGNORECASE)
+
+
+class Process:
+    def __init__(self, pid, kind, ticks, rss_mb):
+        self.pid, self.kind, self.ticks, self.rss_mb = pid, kind, ticks, rss_mb
+
+    @property
+    def label(self):
+        return self.kind if self.kind in ALWAYS_SHOWN else f"{self.kind}:{self.pid}"
+
+
+def parse_stat(text):
+    """Return the name, state and CPU ticks (user + system) of one line of /proc/<pid>/stat."""
+    comm = text[text.index("(") + 1:text.rindex(")")]
+    fields = text[text.rindex(")") + 2:].split()
+    return comm, fields[0], int(fields[11]) + int(fields[12])
+
+
+def process_kind(args):
+    options = dict(arg[2:].split("=", 1) for arg in args[1:] if arg.startswith("--") and "=" in arg)
+    kind = options.get("type")
+    if kind is None:
+        return "browser"
+    if kind == "gpu-process":
+        return "gpu"
+    if kind == "renderer":
+        return "extension" if "--extension-process" in args else "tab"
+    if kind == "utility":
+        return options.get("utility-sub-type", "utility").split(".")[0]
+    return kind
+
+
+def cpu_percent(ticks_before, ticks_after, seconds):
+    return round((ticks_after - ticks_before) / TICKS_PER_SECOND / seconds * 100)
+
+
+def is_chrome(args):
+    return bool(args) and args[0].endswith("/chrome") and "chrome" in pathlib.Path(args[0]).parent.name
+
+
+def rss_mb(folder):
+    match = re.search(r"^VmRSS:\s+(\d+) kB", (folder / "status").read_text(), re.MULTILINE)
+    return int(match.group(1)) // 1024 if match else 0
+
+
+def chrome_processes():
+    found = {}
+    pids = {folder.name for folder in PROC.iterdir() if folder.name.isdigit()}
+    NOT_CHROME.intersection_update(pids)  # A process ID that ended can come back as Chrome.
+    for name in pids - NOT_CHROME:
+        folder = PROC / name
+        try:
+            args = [arg.decode(errors="replace") for arg in (folder / "cmdline").read_bytes().split(b"\0") if arg]
+            if len(args) == 1:
+                args = args[0].split()  # Chrome rewrites the command line of its child processes as one string.
+            if not is_chrome(args):
+                NOT_CHROME.add(name)
+                continue
+            pid = int(folder.name)
+            found[pid] = Process(pid, process_kind(args), parse_stat((folder / "stat").read_text())[2], rss_mb(folder))
+        except (OSError, ValueError, IndexError):
+            continue  # The process ended while it was read.
+    return found
+
+
+def usage(before, after, seconds):
+    """CPU percent of each process present in both readings, busiest first."""
+    shared = [pid for pid in after if pid in before]
+    rows = [(cpu_percent(before[pid].ticks, after[pid].ticks, seconds), after[pid]) for pid in shared]
+    return sorted(rows, key=lambda row: (-row[0], row[1].pid))
+
+
+def usage_line(before, after, seconds):
+    rows = usage(before, after, seconds)
+    fixed = [f"{p.label}={cpu}%" for kind in ALWAYS_SHOWN for cpu, p in rows if p.kind == kind]
+    busy = [f"{p.label}={cpu}%" for cpu, p in rows if p.kind not in ALWAYS_SHOWN and cpu >= BUSY_PERCENT]
+    return " ".join(fixed + busy)
+
+
+def threads(pid):
+    found = {}
+    for task in (PROC / str(pid) / "task").iterdir():
+        try:
+            comm, state, ticks = parse_stat((task / "stat").read_text())
+            wchan = (task / "wchan").read_text().strip()
+            found[int(task.name)] = (comm, state, ticks, wchan if wchan != "0" else "-")
+        except (OSError, ValueError, IndexError):
+            continue
+    return found
+
+
+def thread_table(pid, before, after, seconds):
+    rows = []
+    for tid, (comm, state, ticks, wchan) in after.items():
+        cpu = cpu_percent(before[tid][2], ticks, seconds) if tid in before else 0
+        rows.append((cpu, tid, comm, state, wchan))
+    # The main thread first, then the busiest ones.
+    rows.sort(key=lambda row: (row[1] != pid, -row[0], row[1]))
+    return [f"  {tid:>8}  {comm:<18} {state}  {cpu:>3}%  {wchan}" for cpu, tid, comm, state, wchan in rows[:12]]
+
+
+def snapshot_report(sample=time.sleep, seconds=1.0):
+    before = chrome_processes()
+    watched = [p.pid for p in before.values() if p.kind in ALWAYS_SHOWN or p.kind in ("tab", "extension")]
+    threads_before = {pid: threads(pid) for pid in watched}
+    sample(seconds)
+    after = chrome_processes()
+    rows = usage(before, after, seconds)
+    lines = [f"Chrome processes, CPU over {seconds:g} s (state in /proc: R runs, S sleeps, D waits for disk)"]
+    lines += [f"  {p.label:<22} {cpu:>3}%  {p.rss_mb:>6} MB" for cpu, p in rows]
+    busiest = [p for cpu, p in rows if p.kind in ("tab", "extension")][:1]
+    chosen = [p for cpu, p in rows if p.kind in ALWAYS_SHOWN] + busiest
+    for p in chosen:
+        cpu = next(c for c, q in rows if q.pid == p.pid)
+        lines += ["", f"Threads of {p.label}:{p.pid} {cpu}%" if p.kind in ALWAYS_SHOWN else f"Threads of {p.label} {cpu}%"]
+        lines += ["       tid  name               state  cpu  kernel wait point"]
+        try:
+            lines += thread_table(p.pid, threads_before.get(p.pid, {}), threads(p.pid), seconds)
+        except OSError:
+            lines.append("  (the process ended)")
+    return "\n".join(lines)
+
+
+def short_journal_line(line):
+    """Drop the time zone and host name, and keep only the window title of a StreamController line."""
+    stamp, _host, rest = line[:19], *line[26:].split(" ", 1)
+    focus = re.search(r"WindowInfo\(name='(.*)', wm_class='(.*)'\)", rest)
+    return f"{stamp} focus: {focus[1]} ({focus[2]})" if focus else f"{stamp} {rest}"
+
+
+def journal_lines():
+    result = subprocess.run(["journalctl", "--since", LOOKBACK, "-o", "short-iso", "--no-pager"],
+                            capture_output=True, text=True, check=False)
+    lines = [short_journal_line(line) for line in result.stdout.splitlines() if JOURNAL_PATTERN.search(line)]
+    focus = subprocess.run(["journalctl", "--since", "-30min", "-o", "short-iso", "--no-pager", "--grep", "ForegroundWindow"],
+                           capture_output=True, text=True, check=False)
+    return [short_journal_line(line) for line in focus.stdout.splitlines()[-3:]], lines
+
+
+def recorder_tail():
+    if not RECORDER_LOG.exists():
+        return ["(no recorder log: is chrome-freeze-recorder.service running?)"]
+    since = (datetime.datetime.now() - datetime.timedelta(minutes=3)).isoformat(timespec="seconds")
+    return [line for line in RECORDER_LOG.read_text().splitlines() if line[:19] >= since]
+
+
+def snapshot():
+    now = datetime.datetime.now()
+    SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
+    path = SNAPSHOT_DIR / f"{now:%Y-%m-%dT%H-%M-%S}.txt"
+    focus, journal = journal_lines()
+    text = "\n".join([
+        f"Chrome freeze snapshot taken {now.isoformat(timespec='seconds')}",
+        f"Load: {pathlib.Path('/proc/loadavg').read_text().strip()}",
+        "",
+        snapshot_report(),
+        "",
+        "Last focused windows (from StreamController)",
+        *focus,
+        "",
+        f"Recorder log since {LOOKBACK}",
+        *recorder_tail(),
+        "",
+        f"Journal since {LOOKBACK}: gnome-shell, mutter, chrome",
+        *journal,
+        "",
+    ])
+    path.write_text(text)
+    subprocess.run(["notify-send", "--app-name=chrome-freeze", "Chrome freeze snapshot saved", str(path)], check=False)
+    print(path)
+
+
+def record():
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(RECORDER_LOG, maxBytes=5_000_000, backupCount=4)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%dT%H:%M:%S"))
+    log = logging.getLogger("chrome-freeze")
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    before, started = chrome_processes(), time.monotonic()
+    while True:
+        time.sleep(INTERVAL_SECONDS)
+        after, now = chrome_processes(), time.monotonic()
+        line = usage_line(before, after, now - started)
+        log.info(line or "no chrome")
+        before, started = after, now
+
+
+def main(args):
+    command = "snapshot" if pathlib.Path(args[0]).name == "chrome-freeze-snapshot" else (args[1] if len(args) > 1 else "")
+    if command == "record":
+        record()
+    elif command == "snapshot":
+        snapshot()
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

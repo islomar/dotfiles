@@ -1,0 +1,14 @@
+[Unit]
+Description=Log the CPU of Chrome processes every 2 s, to explain Chrome freezes
+Documentation=file://%h/.dotfiles/scripts/chrome-freeze
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.dotfiles/scripts/chrome-freeze record
+Restart=on-failure
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target

@@ -112,6 +112,31 @@
                     }
                 }
             }
+        },
+        "2x0": {
+            "states": {
+                "0": {
+                    "labels": {
+                        "bottom": {
+                            "text": "Freeze"
+                        }
+                    },
+                    "background": {},
+                    "media": {
+                        "path": "/home/islomar/.dotfiles/images/StreamDeckIcons/Large/bug.solid.png",
+                        "size": 0.7
+                    },
+                    "actions": [
+                        {
+                            "id": "com_core447_OSPlugin::RunCommand",
+                            "settings": {
+                                "command": "/home/islomar/.dotfiles/scripts/chrome-freeze-snapshot",
+                                "detached": true
+                            }
+                        }
+                    ]
+                }
+            }
         }
     }
 }

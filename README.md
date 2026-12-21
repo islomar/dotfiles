@@ -30,6 +30,7 @@
     - [Desktop notifications](#desktop-notifications)
     - [Shutdown on low battery](#shutdown-on-low-battery)
   - [Webcam](#webcam)
+  - [Chrome freezes](#chrome-freezes)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -467,3 +468,23 @@ The likely cause is autofocus stopping at the wrong distance.
 The script needs `v4l2-ctl`, from the `v4l-utils` package.
 `WEBCAM_NAME` overrides the camera name, `Razer Kiyo` by default.
 If the image stays blurred, unplug the camera, or run `sudo usbreset 1532:0e03`.
+
+## Chrome freezes
+
+Chrome sometimes stops taking clicks while the mouse still moves.
+[`chrome-freeze`](./scripts/chrome-freeze) collects evidence to find out why.
+
+| Command | What it does |
+|---|---|
+| `chrome-freeze record` | Every 2 s, logs the CPU of the Chrome browser and GPU processes, and of any other Chrome process above 20 %. |
+| `chrome-freeze-snapshot` | Run during a freeze. Saves the CPU, state and kernel wait point of each thread of the browser, GPU and busiest tab processes, plus the last 3 minutes of the recorder log and the journal. |
+
+The recorder runs as the user service [`chrome-freeze-recorder.service`](./config/systemd/user/chrome-freeze-recorder.service).
+`make chrome-freeze-install` links and starts it.
+Logs and snapshots go to `~/.local/state/chrome-freeze/`.
+
+The CPU figures come from two readings of `/proc`.
+The `%CPU` column of `ps` is an average over the whole life of the process, so it misses a short spike.
+The snapshot names the focused window only while StreamController runs, because it reads the `ForegroundWindow` lines that StreamController logs.
+
+During a freeze, press the Stream Deck key or run `chrome-freeze-snapshot`, then press Esc.

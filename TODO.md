@@ -81,10 +81,14 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - 2026-12-16: during a freeze the browser process was idle, and gnome-shell logged
     `Buggy client caused popup to be placed outside of parent window`.
     Hypothesis: a hidden Wayland popup holds the input grab.
-  - Next freeze: press Esc first, note the time and what was just clicked,
-    then check `journalctl --since "-5 min" | grep "Buggy client"`.
-  - If Esc frees it: try Chrome under X11 (`--ozone-platform=x11`) for a few days.
-    Otherwise open Chrome's Task Manager (Shift+Esc) right after the freeze and sort by CPU.
+  - 2026-12-21: no `Buggy client` line, one tab process at 95 % CPU for 3 minutes, then the freeze cleared on its own.
+    The "idle" readings came from `ps`, which averages CPU over the life of the process, so they prove nothing.
+  - Evidence now comes from `chrome-freeze` (see README, "Chrome freezes"): a recorder service and a snapshot.
+  - Next freeze: press the Stream Deck snapshot key or run `chrome-freeze-snapshot`, then press Esc,
+    and note whether Esc freed it and what was just clicked.
+  - After 3 to 5 snapshots, sort each freeze: a busy tab, a blocked browser main thread, a stuck GPU process,
+    or an idle Chrome that ignores clicks (input grab).
+  - For an input grab: try Chrome under X11 (`--ozone-platform=x11`) for a few days.
 
 ### This repository
 

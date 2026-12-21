@@ -2,9 +2,23 @@
 
 .PHONY: help
 help: ## List the targets
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "%-12s %s\n", $$1, $$2 }'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "%-24s %s\n", $$1, $$2 }'
 
 .PHONY: test
 test: ## Run the automated tests
 	/usr/bin/python3 -B -m unittest discover -s tests
 	node --test tests/*.test.js
+
+UNITS := $(HOME)/.config/systemd/user
+
+.PHONY: chrome-freeze-install
+chrome-freeze-install: ## Install and start the Chrome freeze recorder service
+	test -d $(UNITS)
+	test -e $(UNITS)/chrome-freeze-recorder.service || ln -s $(CURDIR)/config/systemd/user/chrome-freeze-recorder.service $(UNITS)/
+	systemctl --user daemon-reload
+	systemctl --user enable --now chrome-freeze-recorder.service
+	systemctl --user --no-pager status chrome-freeze-recorder.service
+
+.PHONY: chrome-freeze-snapshot
+chrome-freeze-snapshot: ## Save a snapshot of Chrome during a freeze
+	scripts/chrome-freeze snapshot
