@@ -329,3 +329,10 @@ Mancuso
 mypy
 mutmut
 watchfiles
+garak
+nmap
+msf
+Metasploit
+Daniela
+Maissi
+Rockyou
