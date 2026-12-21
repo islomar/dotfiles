@@ -11,7 +11,7 @@ Carrd
 CLIs
 Codely
 Collaboard
-configs?
+[Cc]onfigs?
 [Cc]onnascence
 Coolors
 Crafters
@@ -187,7 +187,7 @@ retomables
 triaje
 subsesiones
 Snyk
-cooldown
+[Cc]ooldown
 stderr
 kaizen
 composable
