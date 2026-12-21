@@ -76,6 +76,17 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(self.script.cpu_percent(1000, 1190, 2.0), 95)
 
 
+class NotifyTest(unittest.TestCase):
+    def test_notify_send_gets_no_inherited_input_or_output(self):
+        # AppArmor's notify-send profile refuses the pipes that the Stream Deck key passes on.
+        script = load_script()
+        with mock.patch.object(script.subprocess, "run") as run:
+            script.notify("/tmp/snapshot.txt")
+        kwargs = run.call_args.kwargs
+        for stream in ("stdin", "stdout", "stderr"):
+            self.assertIs(kwargs[stream], script.subprocess.DEVNULL)
+
+
 class ProcessesTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script()

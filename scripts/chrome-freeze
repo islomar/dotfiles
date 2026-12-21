@@ -201,8 +201,15 @@ def snapshot():
         "",
     ])
     path.write_text(text)
-    subprocess.run(["notify-send", "--app-name=chrome-freeze", "Chrome freeze snapshot saved", str(path)], check=False)
+    notify(path)
     print(path)
+
+
+def notify(path):
+    # /dev/null for all three streams: AppArmor's notify-send profile refuses the pipes
+    # that the Stream Deck key passes on, and then no notification appears.
+    subprocess.run(["notify-send", "--app-name=chrome-freeze", "Chrome freeze snapshot saved", str(path)],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
 def record():
