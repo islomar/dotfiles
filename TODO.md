@@ -109,8 +109,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 
 - [ ] **Test `my-nvc-app` 2.0.0 (Expo SDK 58) on a phone**
   - CI, bundles and Docker pass, but nobody has run SDK 58 on a device. Check the EAS build result on expo.dev.
-- [ ] **Follow the SkillSpector pull request until it is merged** (<https://github.com/NVIDIA/SkillSpector/pull/1268>)
-  - CI green on 2026-12-03, waiting for maintainer review.
 - [ ] **Remove a stale table of contents from a project skill**
   - The repository and its workflow are in the private to-do file.
 
@@ -127,6 +125,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Follow the SkillSpector pull request until it is merged** (<https://github.com/NVIDIA/SkillSpector/pull/1268>). Closed 2026-12-21.
+  - An upstream fix (#1411) removed the false positive, so I closed the pull request as superseded.
 - [x] **Skip host dependency installs in a repository that uses a sandbox container** (`scripts/install-dependencies-on-change.sh`). 2026-12-09.
   - The script does nothing when the repository or worktree has `.devcontainer/run`.
   - Tests in `tests/test_install_dependencies_on_change.py`.
