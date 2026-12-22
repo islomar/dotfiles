@@ -84,6 +84,9 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - 2026-12-21: no `Buggy client` line, one tab process at 95 % CPU for 3 minutes, then the freeze cleared on its own.
     The "idle" readings came from `ps`, which averages CPU over the life of the process, so they prove nothing.
   - Evidence now comes from `chrome-freeze` (see README, "Chrome freezes"): a recorder service and a snapshot.
+  - 2026-12-22, from the recorder: from about 10:48 to 10:52, the browser process stayed at 90–149 % CPU,
+    with the GPU process near 0 % and 1 to 6 tabs above 20 % (one at up to 517 %).
+    The snapshot key failed on a bug, since fixed, so which browser thread was busy remains unknown.
   - Next freeze: press the Stream Deck snapshot key or run `chrome-freeze-snapshot`, then press Esc,
     and note whether Esc freed it and what was just clicked.
   - After 3 to 5 snapshots, sort each freeze: a busy tab, a blocked browser main thread, a stuck GPU process,
