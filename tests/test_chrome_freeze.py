@@ -115,6 +115,17 @@ class ProcessesTest(unittest.TestCase):
         self.proc.add(900, [CHROME, "--type=renderer"])
         self.assertIn(900, self.script.chrome_processes())
 
+    def test_threads_of_a_process_that_ended_are_empty(self):
+        self.assertEqual(self.script.threads(12345), {})
+
+    def test_a_failed_snapshot_is_logged_and_notified(self):
+        errors = self.proc.root / "errors.log"
+        with mock.patch.multiple(self.script, ERRORS_LOG=errors, notify=mock.DEFAULT,
+                                 snapshot=mock.Mock(side_effect=RuntimeError("boom"))) as fakes:
+            self.assertEqual(self.script.main(["chrome-freeze-snapshot"]), 1)
+        self.assertIn("RuntimeError: boom", errors.read_text())
+        fakes["notify"].assert_called_once()
+
     def test_journal_line_keeps_only_the_window_title_of_streamcontroller(self):
         line = ("2026-12-21T16:55:13+01:00 host app.desktop[9]: 2026-12-21 16:55:13.679 | DEBUG | src.api:ForegroundWindow:634"
                 " - DBus API: ForegroundWindow changed to WindowInfo(name='Following — Bluesky', wm_class='google-chrome')")
@@ -122,6 +133,23 @@ class ProcessesTest(unittest.TestCase):
                          "2026-12-21T16:55:13 focus: Following — Bluesky (google-chrome)")
         self.assertEqual(self.script.short_journal_line("2026-12-21T16:55:13+01:00 host gnome-shell[1]: Buggy client"),
                          "2026-12-21T16:55:13 gnome-shell[1]: Buggy client")
+
+    def test_journal_message_without_a_time_stays_as_it_is(self):
+        self.assertEqual(self.script.short_journal_line("-- No entries --"), "-- No entries --")
+
+    def test_last_focused_windows_come_from_the_streamcontroller_log(self):
+        log = self.proc.root / "logs.log"
+        focus = ("2026-12-22 10:56:0{} | DEBUG    | src.api:ForegroundWindow:634 - DBus API: ForegroundWindow changed to "
+                 "WindowInfo(name='Window {}', wm_class='app')")
+        log.write_text("\n".join([focus.format(n, n) if n != 2 else "2026-12-22 10:56:02 | INFO | other" for n in range(5)]))
+        with mock.patch.object(self.script, "STREAMCONTROLLER_LOG", log):
+            self.assertEqual(self.script.focused_windows(), [
+                "2026-12-22T10:56:01 focus: Window 1 (app)",
+                "2026-12-22T10:56:03 focus: Window 3 (app)",
+                "2026-12-22T10:56:04 focus: Window 4 (app)",
+            ])
+        with mock.patch.object(self.script, "STREAMCONTROLLER_LOG", self.proc.root / "missing.log"):
+            self.assertEqual(self.script.focused_windows(), ["(no StreamController log)"])
 
     def test_log_line_always_shows_browser_and_gpu_and_only_busy_tabs(self):
         before = self.script.chrome_processes()

@@ -485,6 +485,6 @@ Logs and snapshots go to `~/.local/state/chrome-freeze/`.
 
 The CPU figures come from two readings of `/proc`.
 The `%CPU` column of `ps` is an average over the whole life of the process, so it misses a short spike.
-The snapshot names the focused window only while StreamController runs, because it reads the `ForegroundWindow` lines that StreamController logs.
+The snapshot names the focused window only while StreamController runs, because it reads the `ForegroundWindow` lines of its log file.
 
 During a freeze, press the Stream Deck key or run `chrome-freeze-snapshot`, then press Esc.

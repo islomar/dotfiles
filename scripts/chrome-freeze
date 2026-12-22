@@ -10,7 +10,7 @@ Usage:
 
 Files go to ~/.local/state/chrome-freeze/. The CPU figures come from two readings of /proc,
 because the %CPU of ps is an average over the whole life of the process.
-The journal lines name the focused window only while StreamController runs: it logs "ForegroundWindow".
+The focused windows come from the log file of StreamController, so they appear only while it runs.
 """
 import datetime
 import logging
@@ -21,11 +21,15 @@ import re
 import subprocess
 import sys
 import time
+import traceback
 
 PROC = pathlib.Path("/proc")
 STATE_DIR = pathlib.Path.home() / ".local/state/chrome-freeze"
 RECORDER_LOG = STATE_DIR / "recorder.log"
 SNAPSHOT_DIR = STATE_DIR / "snapshots"
+ERRORS_LOG = STATE_DIR / "errors.log"
+# StreamController writes this file however it was started, and logs each change of the focused window.
+STREAMCONTROLLER_LOG = pathlib.Path.home() / ".var/app/com.core447.StreamController/data/logs/logs.log"
 TICKS_PER_SECOND = os.sysconf("SC_CLK_TCK")
 INTERVAL_SECONDS = 2.0
 BUSY_PERCENT = 20
@@ -114,7 +118,11 @@ def usage_line(before, after, seconds):
 
 def threads(pid):
     found = {}
-    for task in (PROC / str(pid) / "task").iterdir():
+    try:
+        tasks = list((PROC / str(pid) / "task").iterdir())
+    except OSError:
+        return found  # The process ended.
+    for task in tasks:
         try:
             comm, state, ticks = parse_stat((task / "stat").read_text())
             wchan = (task / "wchan").read_text().strip()
@@ -158,6 +166,8 @@ def snapshot_report(sample=time.sleep, seconds=1.0):
 
 def short_journal_line(line):
     """Drop the time zone and host name, and keep only the window title of a StreamController line."""
+    if not re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\S* \S+ ", line):
+        return line  # A message of journalctl itself, such as "-- No entries --".
     stamp, _host, rest = line[:19], *line[26:].split(" ", 1)
     focus = re.search(r"WindowInfo\(name='(.*)', wm_class='(.*)'\)", rest)
     return f"{stamp} focus: {focus[1]} ({focus[2]})" if focus else f"{stamp} {rest}"
@@ -167,9 +177,19 @@ def journal_lines():
     result = subprocess.run(["journalctl", "--since", LOOKBACK, "-o", "short-iso", "--no-pager"],
                             capture_output=True, text=True, check=False)
     lines = [short_journal_line(line) for line in result.stdout.splitlines() if JOURNAL_PATTERN.search(line)]
-    focus = subprocess.run(["journalctl", "--since", "-30min", "-o", "short-iso", "--no-pager", "--grep", "ForegroundWindow"],
-                           capture_output=True, text=True, check=False)
-    return [short_journal_line(line) for line in focus.stdout.splitlines()[-3:]], lines
+    return lines
+
+
+def focused_windows(count=3):
+    try:
+        with STREAMCONTROLLER_LOG.open("rb") as log:
+            log.seek(max(0, log.seek(0, os.SEEK_END) - 500_000))  # The file grows to a few MB.
+            text = log.read().decode(errors="replace")
+    except OSError:
+        return ["(no StreamController log)"]
+    found = re.findall(r"^(\S+) (\d\d:\d\d:\d\d).*ForegroundWindow changed to WindowInfo\(name='(.*)', wm_class='(.*)'\)",
+                       text, re.MULTILINE)
+    return [f"{day}T{time} focus: {name} ({wm_class})" for day, time, name, wm_class in found[-count:]]
 
 
 def recorder_tail():
@@ -183,7 +203,7 @@ def snapshot():
     now = datetime.datetime.now()
     SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
     path = SNAPSHOT_DIR / f"{now:%Y-%m-%dT%H-%M-%S}.txt"
-    focus, journal = journal_lines()
+    focus, journal = focused_windows(), journal_lines()
     text = "\n".join([
         f"Chrome freeze snapshot taken {now.isoformat(timespec='seconds')}",
         f"Load: {pathlib.Path('/proc/loadavg').read_text().strip()}",
@@ -205,10 +225,10 @@ def snapshot():
     print(path)
 
 
-def notify(path):
+def notify(body, title="Chrome freeze snapshot saved"):
     # /dev/null for all three streams: AppArmor's notify-send profile refuses the pipes
     # that the Stream Deck key passes on, and then no notification appears.
-    subprocess.run(["notify-send", "--app-name=chrome-freeze", "Chrome freeze snapshot saved", str(path)],
+    subprocess.run(["notify-send", "--app-name=chrome-freeze", title, str(body)],
                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
@@ -233,7 +253,14 @@ def main(args):
     if command == "record":
         record()
     elif command == "snapshot":
-        snapshot()
+        try:
+            snapshot()
+        except Exception:  # The Stream Deck key shows no output, so a failure must leave a trace.
+            ERRORS_LOG.parent.mkdir(parents=True, exist_ok=True)
+            with ERRORS_LOG.open("a") as log:
+                log.write(f"{datetime.datetime.now().isoformat(timespec='seconds')}\n{traceback.format_exc()}\n")
+            notify(ERRORS_LOG, title="Chrome freeze snapshot failed")
+            return 1
     else:
         print(__doc__.strip(), file=sys.stderr)
         return 2
