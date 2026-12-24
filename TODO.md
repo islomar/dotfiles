@@ -87,11 +87,21 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - 2026-12-22, from the recorder: from about 10:48 to 10:52, the browser process stayed at 90–149 % CPU,
     with the GPU process near 0 % and 1 to 6 tabs above 20 % (one at up to 517 %).
     The snapshot key failed on a bug, since fixed, so which browser thread was busy remains unknown.
-  - Next freeze: press the Stream Deck snapshot key or run `chrome-freeze-snapshot`, then press Esc,
-    and note whether Esc freed it and what was just clicked.
-  - After 3 to 5 snapshots, sort each freeze: a busy tab, a blocked browser main thread, a stuck GPU process,
-    or an idle Chrome that ignores clicks (input grab).
-  - For an input grab: try Chrome under X11 (`--ozone-platform=x11`) for a few days.
+  - 2026-12-24, three snapshots during a freeze: the main thread of the browser process ran at 103–106 % CPU
+    from 11:28:17 to 11:28:53, with the GPU process near 0 %. An input grab does not explain this freeze.
+  - The recorder shows the same pattern since 2026-12-22, almost always 6 h 05 min apart, also at night:
+    a new tab process gets busy, and about 1 minute later the main thread stays above 100 % for 20 to 45 s.
+    The freeze predicted for 2026-12-24 17:33 came on time.
+  - Main suspect: the Google Docs Offline extension. It has a 5-minute alarm that is due seconds before each run since the night of 2026-12-22,
+    and the local Google Docs database was rewritten during the 17:32 run.
+    Not proven: which page the tab process loads, and what the main thread computes.
+  - Tampermonkey gets busy when each freeze starts. It may make the freezes longer, but its alarms do not fit the interval.
+  - Test: Docs Offline is off since 2026-12-24 at about 17:42, with no other change.
+    Check `~/.local/state/chrome-freeze/recorder.log` around 23:38 on 2026-12-24 and 05:43 on 2026-12-25.
+    - No freeze at either time: Docs Offline is the trigger. Keep it off, or turn it on again to test a fresh local copy.
+    - A freeze at those times: turn Docs Offline on again, and test the other extension with a 5-minute alarm, 1Password.
+  - If a freeze comes at another time: press the Stream Deck snapshot key while it lasts, then press Esc and note whether Esc freed it.
+    If Chrome is idle in that snapshot, try Chrome under X11 (`--ozone-platform=x11`) for a few days.
 - [ ] **Remove the VS Code X11 workaround once the dead-key bug is fixed**
   - On Wayland, VS Code drops shortcuts on dead keys, such as `` Ctrl+` `` on a Spanish layout.
   - Trigger: <https://github.com/microsoft/vscode/issues/282752> is closed as fixed and the installed version includes the fix.
