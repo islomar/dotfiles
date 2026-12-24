@@ -174,6 +174,7 @@ alias java23="sdk default java 23-amzn; java --version"
 alias gsettings="/usr/bin/gsettings"
 alias skillspector-docker='docker run --rm -v "$PWD:/scan" skillspector'
 alias telegram-claude="claude --channels plugin:telegram@claude-plugins-official"
+alias claude-clean='CLAUDE_CONFIG_DIR="$HOME/.claude-clean" claude'
 
 bash $HOME/bin/docker-aliases.sh
 
