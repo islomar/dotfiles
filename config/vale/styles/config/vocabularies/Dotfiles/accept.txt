@@ -91,6 +91,7 @@ Supabase
 Syncthing
 sysfs
 systemd
+Tampermonkey
 Tasker('s)?
 Tessl
 Tornhill('s)?
