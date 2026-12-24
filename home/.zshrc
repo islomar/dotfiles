@@ -93,7 +93,7 @@ HIST_STAMPS="%F %T "
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(git zsh-autosuggestions zsh-syntax-highlighting fzf docker docker-compose symfony2 z zsh-sdkman kubectl asdf poetry zsh-better-npm-completion)
+plugins=(git zsh-autosuggestions zsh-syntax-highlighting fzf docker docker-compose symfony z zsh-sdkman kubectl asdf poetry zsh-better-npm-completion)
 
 source $ZSH/oh-my-zsh.sh
 
