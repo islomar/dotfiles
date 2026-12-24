@@ -92,6 +92,12 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
   - After 3 to 5 snapshots, sort each freeze: a busy tab, a blocked browser main thread, a stuck GPU process,
     or an idle Chrome that ignores clicks (input grab).
   - For an input grab: try Chrome under X11 (`--ozone-platform=x11`) for a few days.
+- [ ] **Remove the VS Code X11 workaround once the dead-key bug is fixed**
+  - On Wayland, VS Code drops shortcuts on dead keys, such as `` Ctrl+` `` on a Spanish layout.
+  - Trigger: <https://github.com/microsoft/vscode/issues/282752> is closed as fixed and the installed version includes the fix.
+  - Test first: quit VS Code, run `/usr/bin/code --ozone-platform=wayland`, click in a file and press `` Ctrl+` ``.
+  - Then delete `~/.local/bin/code`, `~/.local/share/applications/com.microsoft.VSCode.desktop`
+    and `~/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop`.
 
 ### This repository
 
