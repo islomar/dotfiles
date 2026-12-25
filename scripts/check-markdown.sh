@@ -88,14 +88,22 @@ detect_staged_files() {
 	git diff --cached --name-only --diff-filter=ACMRT -- '*.md' '*.markdown' ':(exclude).agents/skills'
 }
 
+# Session exports in claude-sessions/ are verbatim transcripts, so Vale does not check them.
 check_prose() {
+	local markdown_file
+	local prose_files=()
+	for markdown_file in "$@"; do
+		[[ "$markdown_file" == claude-sessions/* ]] || prose_files+=("$markdown_file")
+	done
+	[[ ${#prose_files[@]} -gt 0 ]] || return 0
+
 	local vale_args=()
 	if [[ ! -f ".vale.ini" && ! -f "_vale.ini" ]]; then
 		vale_args=(--config "$DEFAULT_VALE_CONFIG")
 	fi
 
 	local vale_status=0
-	vale ${vale_args[@]+"${vale_args[@]}"} "$@" || vale_status=$?
+	vale ${vale_args[@]+"${vale_args[@]}"} "${prose_files[@]}" || vale_status=$?
 
 	# Vale only reports style issues. It blocks only when it cannot run (exit code 2).
 	if [[ "$vale_status" -eq 2 ]]; then

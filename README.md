@@ -114,6 +114,7 @@ The script holds all the logic.
 3. [`check-markdown.sh --staged`](./scripts/check-markdown.sh) runs rumdl and Vale on staged Markdown files.
    rumdl fixes what it can and stages the fixes. Vale only reports: it blocks the commit only when it cannot run.
    Vale uses the repository's `.vale.ini` if present, otherwise [`config/vale/.vale.ini`](./config/vale/.vale.ini).
+   Vale skips `claude-sessions/`, which holds verbatim session exports.
 
 Checks 2 and 3 change files, so they run only in my own repositories.
 [`is-own-repository.sh`](./scripts/is-own-repository.sh) decides: a repository is someone else's when its `origin`
