@@ -75,33 +75,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
     It acts as if the battery were critical: it sets `FSD` on the UPS and runs `/sbin/shutdown -h +0`.
   - Done when the laptop shuts down cleanly, the UPS outputs come back on, and after boot `systemctl is-active nut-monitor` prints `active`.
   - Also unplug the UPS for 20 seconds once, to check that `notify-ups-office` shows "on battery" and "mains power back".
-- [ ] **Find the cause of Chrome freezes where the mouse moves but clicks do nothing**
-  - Other windows keep responding during a freeze.
-  - 2026-12-15: a 2-hour CPU log showed the Chrome browser process above one core for up to 10 s while pages load.
-  - 2026-12-16: during a freeze the browser process was idle, and gnome-shell logged
-    `Buggy client caused popup to be placed outside of parent window`.
-    Hypothesis: a hidden Wayland popup holds the input grab.
-  - 2026-12-21: no `Buggy client` line, one tab process at 95 % CPU for 3 minutes, then the freeze cleared on its own.
-    The "idle" readings came from `ps`, which averages CPU over the life of the process, so they prove nothing.
-  - Evidence now comes from `chrome-freeze` (see README, "Chrome freezes"): a recorder service and a snapshot.
-  - 2026-12-22, from the recorder: from about 10:48 to 10:52, the browser process stayed at 90–149 % CPU,
-    with the GPU process near 0 % and 1 to 6 tabs above 20 % (one at up to 517 %).
-    The snapshot key failed on a bug, since fixed, so which browser thread was busy remains unknown.
-  - 2026-12-24, three snapshots during a freeze: the main thread of the browser process ran at 103–106 % CPU
-    from 11:28:17 to 11:28:53, with the GPU process near 0 %. An input grab does not explain this freeze.
-  - The recorder shows the same pattern since 2026-12-22, almost always 6 h 05 min apart, also at night:
-    a new tab process gets busy, and about 1 minute later the main thread stays above 100 % for 20 to 45 s.
-    The freeze predicted for 2026-12-24 17:33 came on time.
-  - Main suspect: the Google Docs Offline extension. It has a 5-minute alarm that is due seconds before each run since the night of 2026-12-22,
-    and the local Google Docs database was rewritten during the 17:32 run.
-    Not proven: which page the tab process loads, and what the main thread computes.
-  - Tampermonkey gets busy when each freeze starts. It may make the freezes longer, but its alarms do not fit the interval.
-  - Test: Docs Offline is off since 2026-12-24 at about 17:42, with no other change.
-    Check `~/.local/state/chrome-freeze/recorder.log` around 23:38 on 2026-12-24 and 05:43 on 2026-12-25.
-    - No freeze at either time: Docs Offline is the trigger. Keep it off, or turn it on again to test a fresh local copy.
-    - A freeze at those times: turn Docs Offline on again, and test the other extension with a 5-minute alarm, 1Password.
-  - If a freeze comes at another time: press the Stream Deck snapshot key while it lasts, then press Esc and note whether Esc freed it.
-    If Chrome is idle in that snapshot, try Chrome under X11 (`--ozone-platform=x11`) for a few days.
 - [ ] **Remove the VS Code X11 workaround once the dead-key bug is fixed**
   - On Wayland, VS Code drops shortcuts on dead keys, such as `` Ctrl+` `` on a Spanish layout.
   - Trigger: <https://github.com/microsoft/vscode/issues/282752> is closed as fixed and the installed version includes the fix.
@@ -144,6 +117,32 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Find the cause of Chrome freezes where the mouse moves but clicks do nothing**. 2026-12-25.
+  - Other windows keep responding during a freeze.
+  - 2026-12-15: a 2-hour CPU log showed the Chrome browser process above one core for up to 10 s while pages load.
+  - 2026-12-16: during a freeze the browser process was idle, and gnome-shell logged
+    `Buggy client caused popup to be placed outside of parent window`.
+    Hypothesis: a hidden Wayland popup holds the input grab.
+  - 2026-12-21: no `Buggy client` line, one tab process at 95 % CPU for 3 minutes, then the freeze cleared on its own.
+    The "idle" readings came from `ps`, which averages CPU over the life of the process, so they prove nothing.
+  - Evidence now comes from `chrome-freeze` (see README, "Chrome freezes"): a recorder service and a snapshot.
+  - 2026-12-22, from the recorder: from about 10:48 to 10:52, the browser process stayed at 90–149 % CPU,
+    with the GPU process near 0 % and 1 to 6 tabs above 20 % (one at up to 517 %).
+    The snapshot key failed on a bug, since fixed, so which browser thread was busy remains unknown.
+  - 2026-12-24, three snapshots during a freeze: the main thread of the browser process ran at 103–106 % CPU
+    from 11:28:17 to 11:28:53, with the GPU process near 0 %. An input grab does not explain this freeze.
+  - The recorder shows the same pattern since 2026-12-22, almost always 6 h 05 min apart, also at night:
+    a new tab process gets busy, and about 1 minute later the main thread stays above 100 % for 20 to 45 s.
+    The freeze predicted for 2026-12-24 17:33 came on time.
+  - Main suspect: the Google Docs Offline extension. It has a 5-minute alarm that is due seconds before each run since the night of 2026-12-22,
+    and the local Google Docs database was rewritten during the 17:32 run.
+    Not proven: which page the tab process loads, and what the main thread computes.
+  - Tampermonkey gets busy when each freeze starts. It may make the freezes longer, but its alarms do not fit the interval.
+  - Test: Docs Offline is off since 2026-12-24 at about 17:42, with no other change.
+  - Result: no freeze at 23:38 on 2026-12-24 or 05:43 on 2026-12-25, and no gap in the recorder log.
+    The background job of Google Docs Offline triggered the 6-hour freezes. Fix: keep Docs Offline off.
+  - Unknown: why the job blocks the main thread, and whether it caused the freezes of 2026-12-15 and 2026-12-16.
+  - If a freeze comes back: press the Stream Deck snapshot key while it lasts, and reopen this task.
 - [x] **Follow the SkillSpector pull request until it is merged** (<https://github.com/NVIDIA/SkillSpector/pull/1268>). Closed 2026-12-21.
   - An upstream fix (#1411) removed the false positive, so I closed the pull request as superseded.
 - [x] **Skip host dependency installs in a repository that uses a sandbox container** (`scripts/install-dependencies-on-change.sh`). 2026-12-09.
