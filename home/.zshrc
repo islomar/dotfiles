@@ -176,6 +176,17 @@ alias skillspector-docker='docker run --rm -v "$PWD:/scan" skillspector'
 alias telegram-claude="claude --channels plugin:telegram@claude-plugins-official"
 alias claude-clean='CLAUDE_CONFIG_DIR="$HOME/.claude-clean" claude'
 
+# Use the clean Claude Code profile inside this repository, the normal one elsewhere.
+# An explicit CLAUDE_CONFIG_DIR wins.
+claude() {
+    local clean_repo="$HOME/workspace/ai-coding-crash-course-fork"
+    if [[ -z "$CLAUDE_CONFIG_DIR" && "${PWD:A}/" == "${clean_repo:A}"/* ]]; then
+        CLAUDE_CONFIG_DIR="$HOME/.claude-clean" command claude "$@"
+    else
+        command claude "$@"
+    fi
+}
+
 bash $HOME/bin/docker-aliases.sh
 
 [ -f /usr/local/etc/profile.d/autojump.sh ] && . /usr/local/etc/profile.d/autojump.sh
