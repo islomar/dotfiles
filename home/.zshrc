@@ -5,10 +5,18 @@ eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export HOMEBREW_NO_PATH_SHADOW_CHECK=1
 export PYENV_ROOT="$HOME/.pyenv"
 command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
+# Load pyenv on first use: "pyenv init" is slow. The shims are on the PATH below, so python works without it.
+pyenv() {
+  unfunction pyenv
+  local original_path="$PATH"
+  eval "$(command pyenv init - zsh)"
+  # "pyenv init" moves the shims to the front of the PATH. Keep the order set in this file.
+  export PATH="$original_path"
+  pyenv "$@"
+}
 
 # If you come from bash you might have to change your $PATH.
-export PATH="$(pyenv root)/shims:/usr/local/bin:/usr/bin:/bin:/usr/local/opt/python/libexec/bin:/usr/local/sbin:$GOPATH/bin:$HOME/bin:$DOTFILES_PATH/scripts:$HOME/linuxbrew/.linuxbrew/bin:$PATH"
+export PATH="$PYENV_ROOT/shims:/usr/local/bin:/usr/bin:/bin:/usr/local/opt/python/libexec/bin:/usr/local/sbin:$GOPATH/bin:$HOME/bin:$DOTFILES_PATH/scripts:$HOME/linuxbrew/.linuxbrew/bin:$PATH"
 export PATH="/home/linuxbrew/.linuxbrew/bin:$HOME/.local/bin:$PATH"
 GPG_TTY=$(tty)
 export GPG_TTY
@@ -204,15 +212,41 @@ fi
 autoload -U +X bashcompinit && bashcompinit
 complete -o nospace -C /usr/bin/terraform terraform
 
- export NVM_DIR=~/.nvm
- [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+# Load nvm on first use: nvm.sh is slow. The default Node version goes on the PATH now,
+# so node, npm and the global npm tools work without it.
+export NVM_DIR=~/.nvm
+load_nvm() {
+  unfunction nvm 2>/dev/null
+  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" "$@"
+  [ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
+}
+() {
+  local default_version
+  local -a node_dirs
+  [ -r "$NVM_DIR/alias/default" ] && default_version="$(<"$NVM_DIR/alias/default")"
+  # Newest installed version that matches the default alias, such as 24, 24.22 or v24.22.2
+  [[ "$default_version" =~ '^v?[0-9]+([.][0-9]+)*$' ]] &&
+    node_dirs=("$NVM_DIR"/versions/node/v${default_version#v}(|.*)(N/nOn))
+  if (( $#node_dirs )); then
+    export NVM_BIN="$node_dirs[1]/bin"
+    export NVM_INC="$node_dirs[1]/include/node"
+    export PATH="$NVM_BIN:$PATH"
+    export MANPATH="$node_dirs[1]/share/man:$MANPATH"
+    nvm() {
+      load_nvm --no-use
+      nvm "$@"
+    }
+  else
+    # Aliases such as lts/* need nvm to resolve them
+    load_nvm
+  fi
+}
 # Generated for envman. Do not edit.
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
 source $ZSH_CUSTOM/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 # add Pulumi to the PATH
 export PATH=$PATH:/home/islomar/.pulumi/bin
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 # Android configuration
 export ANDROID_HOME=$HOME/Android/Sdk
