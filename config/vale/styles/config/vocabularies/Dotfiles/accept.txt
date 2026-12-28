@@ -345,3 +345,4 @@ uncached
 xhigh
 CDNs?
 Googlebot
+[Rr]ecach(e|es|ed|ing)
