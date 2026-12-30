@@ -40,6 +40,22 @@ ssd-backup: ## Back up to the external SSD now
 ssd-backup-status: ## List the snapshots on the external SSD
 	scripts/ssd-backup status
 
+# The off-site disk uses the SSD backup script with its own config and state. No timer: the disk is normally elsewhere.
+OFFSITE := SSD_BACKUP_CONFIG_DIR=$(HOME)/.config/offsite-backup SSD_BACKUP_STATE_DIR=$(HOME)/.local/state/offsite-backup scripts/ssd-backup
+
+.PHONY: offsite-backup-init
+offsite-backup-init: ## Create the repository on the off-site disk
+	$(OFFSITE) init
+
+.PHONY: offsite-backup
+offsite-backup: ## Back up to the off-site disk, thin out old snapshots and check
+	$(OFFSITE) status
+	$(OFFSITE) daily
+
+.PHONY: offsite-backup-status
+offsite-backup-status: ## List the snapshots on the off-site disk
+	$(OFFSITE) status
+
 .PHONY: cloud-backup-install
 cloud-backup-install: ## Install and start the daily backup of documents to the cloud
 	test -d $(UNITS)

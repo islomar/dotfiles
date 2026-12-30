@@ -18,6 +18,7 @@
   - [Android: Tasker step automation](#android-tasker-step-automation)
   - [Phone photo sync](#phone-photo-sync)
   - [Backup to the external SSD](#backup-to-the-external-ssd)
+  - [Off-site backup](#off-site-backup)
   - [Backup of documents to the cloud](#backup-of-documents-to-the-cloud)
   - [YubiKey](#yubikey)
   - [Claude Desktop: MarkItDown MCP server](#claude-desktop-markitdown-mcp-server)
@@ -232,6 +233,34 @@ RESTIC_PASSWORD_COMMAND="$PASSWORD_COMMAND" restic -r "$REPOSITORY" restore "lat
 ```
 
 On another computer, install restic, pass the repository folder on the drive with `-r`, and type the password from 1Password.
+
+## Off-site backup
+
+A second, encrypted copy of the [SSD backup](#backup-to-the-external-ssd) folders, on a disk that stays away from the laptop.
+It uses [`scripts/ssd-backup`](./scripts/ssd-backup) with its own config, the same excluded paths and the same password. It has no timer.
+
+| Command | What it does |
+|---|---|
+| `make offsite-backup-init` | Creates the repository, once per disk |
+| `make offsite-backup` | Backs up, removes old snapshots and checks the repository |
+| `make offsite-backup-status` | Lists the snapshots |
+
+To update the copy:
+
+1. Plug in the disk. The desktop mounts it at `/run/media/$USER/Offsite`; if it does not, open it in Files.
+2. Run `make offsite-backup` and wait until it finishes. Keep the laptop plugged in and awake.
+3. Eject the disk in Files before unplugging it.
+
+- Retention is the same as for the SSD. The check runs if the last one is 7 or more days old.
+- Messages and notifications from the script say "SSD". They refer to this disk during an off-site run.
+- Config is in `~/.config/offsite-backup`.
+
+To restore one folder into a new place:
+
+```bash
+source ~/.config/offsite-backup/config
+RESTIC_PASSWORD_COMMAND="$PASSWORD_COMMAND" restic -r "$REPOSITORY" restore "latest:$HOME/Documents" --target ~/restored
+```
 
 ## Backup of documents to the cloud
 
