@@ -44,6 +44,7 @@ A daily timer copies the PC folder to a second partition.
 ### Syncthing folders
 
 Every folder is Send Only on the phone, and Receive Only with Ignore Delete on the PC.
+The WhatsApp databases do not use Ignore Delete: WhatsApp renames them by date, and every old copy would stay.
 A photo deleted on the phone stays on the PC.
 
 | Folder ID | Phone path, under `/storage/emulated/0/` | PC path, under `~/Pictures/Phone/` |
@@ -53,7 +54,20 @@ A photo deleted on the phone stays on the PC.
 | `4vvc4-tx4sw` | `Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images` | `WhatsApp` |
 | `t4956-okmrh` | `Android/media/org.telegram.messenger/Telegram/Telegram Images` | `Telegram` |
 
-WhatsApp videos are not synced.
+These folders go under `~/Phone/` on the PC, outside the daily `rsync`. The [SSD backup](../../README.md#backup-to-the-external-ssd) covers them.
+
+| Folder ID | Phone path | PC path, under `~/Phone/` |
+|---|---|---|
+| `phone-whatsapp-media` | `Android/media/com.whatsapp/WhatsApp/Media`, without `WhatsApp Images` | `WhatsApp-Media` |
+| `phone-whatsapp-databases` | `Android/media/com.whatsapp/WhatsApp/Databases` | `WhatsApp-Databases` |
+| `phone-download` | `Download` | `Download` |
+| `phone-movies` | `Movies` | `Movies` |
+| `phone-music` | `Music` | `Music` |
+| `phone-recordings` | `Recordings` | `Recordings` |
+
+`setup-phone-sync.sh folders` adds the missing folders on the PC. On the phone, add each one with the same ID.
+If the path field does not work, tap the folder icon next to it: it opens the advanced picker.
+In Settings, Comportamiento, keep "Iniciar automáticamente" on, so that Syncthing starts with the phone.
 
 Backup target: `BACKUP_DIR` in `~/.config/phone-sync/config`, same subfolders.
 This file is not in the repository. Create it before `setup`, with one line: `BACKUP_DIR=<folder>`.
@@ -70,7 +84,9 @@ The GUI login, the device IDs and the PC Syncthing identity are in 1Password. Th
 
 ## Limits
 
-- The backup is on `nvme0n1p3`, the same SSD as `/home`. It protects against deletion, not against disk failure.
+- The daily `rsync` copy is on `nvme0n1p3`, the same SSD as `/home`. It protects against deletion, not against disk failure.
+  The SSD backup covers disk failure.
+- Contacts, SMS, the call log and app data are not synced.
 - The Homebrew `gio` in `PATH` has no gvfs support. Use `/usr/bin/gio` for `sftp://` paths.
 - Docker ports skip ufw. PostgreSQL and MariaDB in two CodelyTV course repositories bind to `127.0.0.1` through a `compose.override.yml` with `ports: !override`.
   Each repository lists that file in `.git/info/exclude`, so `git pull` never touches it. This script does not create it.

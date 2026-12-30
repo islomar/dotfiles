@@ -5,6 +5,7 @@
 #
 # Usage:
 #   setup-phone-sync.sh setup [phone-device-id]   Install and configure everything (asks for sudo once)
+#   setup-phone-sync.sh folders [phone-device-id] Add only the missing Syncthing folders (no sudo)
 #   setup-phone-sync.sh doctor                    Show the state of every part
 #
 # The phone's Syncthing device ID, the GUI password and the PC's Syncthing identity (cert.pem, key.pem)
@@ -26,35 +27,43 @@ APT_PACKAGES=(sshfs python3-nautilus syncthing rsync)
 SYNCTHING_STATE="$HOME/.local/state/syncthing"
 GUI_USER="islomar"
 PHONE_NAME="Fairphone 6"
-PHONE_ROOT="$HOME/Pictures/Phone"
 BACKUP_CONFIG="$HOME/.config/phone-sync/config"
 UNIT_DIR="$HOME/.config/systemd/user"
 UNITS=(phone-photos-backup.service phone-photos-backup.timer)
 
-# Folder IDs must match the folders shared from Syncthing-Fork on the phone.
-# Format: id|label|subfolder of PHONE_ROOT
+# The first four IDs come from the phone. The others start here: accept them in Syncthing-Fork, or use the same ID there.
+# Format: id|label|path under $HOME|ignore delete|ignored path (optional)
+# "ignore delete" true keeps on the PC what the phone deletes. It is false for the WhatsApp databases,
+# because WhatsApp renames them by date and every old copy would stay.
+# ~/Phone is outside ~/Pictures/Phone, so the daily rsync does not copy it to the data disk.
 FOLDERS=(
-	"hokzg-fgwdm|Phone DCIM|DCIM"
-	"urlkm-15fxo|Phone Pictures|Pictures"
-	"4vvc4-tx4sw|Phone WhatsApp Images|WhatsApp"
-	"t4956-okmrh|Phone Telegram Images|Telegram"
+	"hokzg-fgwdm|Phone DCIM|Pictures/Phone/DCIM|true|"
+	"urlkm-15fxo|Phone Pictures|Pictures/Phone/Pictures|true|"
+	"4vvc4-tx4sw|Phone WhatsApp Images|Pictures/Phone/WhatsApp|true|"
+	"t4956-okmrh|Phone Telegram Images|Pictures/Phone/Telegram|true|"
+	"phone-whatsapp-media|Phone WhatsApp Media|Phone/WhatsApp-Media|true|/WhatsApp Images"
+	"phone-whatsapp-databases|Phone WhatsApp Databases|Phone/WhatsApp-Databases|false|"
+	"phone-download|Phone Download|Phone/Download|true|"
+	"phone-movies|Phone Movies|Phone/Movies|true|"
+	"phone-music|Phone Music|Phone/Music|true|"
+	"phone-recordings|Phone Recordings|Phone/Recordings|true|"
 )
 
 main() {
 	case "${1:-}" in
 	setup) setup "${2:-}" ;;
+	folders) add_folders "$(resolve_phone_id "${2:-}")" ;;
 	doctor) doctor ;;
 	*)
-		sed -n '6,8p' "$0" | sed 's/^# \{0,1\}//' >&2
+		sed -n '6,9p' "$0" | sed 's/^# \{0,1\}//' >&2
 		exit 1
 		;;
 	esac
 }
 
 setup() {
-	local phone_id="$1"
-	[[ -n "$phone_id" ]] || phone_id="$(op_field "Phone device ID" | cut -d' ' -f1)"
-	[[ -n "$phone_id" ]] || die "No phone device ID. Pass it as an argument or sign in to 1Password."
+	local phone_id
+	phone_id="$(resolve_phone_id "$1")"
 
 	install_packages
 	open_firewall
@@ -67,6 +76,13 @@ setup() {
 	install_backup_timer
 	echo
 	echo "Done. Run '$0 doctor' to check. Phone steps: see README.md."
+}
+
+resolve_phone_id() {
+	local phone_id="$1"
+	[[ -n "$phone_id" ]] || phone_id="$(op_field "Phone device ID" | cut -d' ' -f1)"
+	[[ -n "$phone_id" ]] || die "No phone device ID. Pass it as an argument or sign in to 1Password."
+	echo "$phone_id"
 }
 
 install_packages() {
@@ -154,20 +170,22 @@ add_phone_device() {
 }
 
 add_folders() {
-	local phone_id="$1" entry id label subdir path existing
-	step "Folders (receive only, ignore delete)"
+	local phone_id="$1" entry id label subdir ignore_delete ignored path existing
+	step "Folders (receive only)"
+	[[ -n "$phone_id" ]] || die "No phone device ID"
 	existing="$(syncthing cli config folders list)"
 	for entry in "${FOLDERS[@]}"; do
-		IFS='|' read -r id label subdir <<<"$entry"
-		path="$PHONE_ROOT/$subdir"
+		IFS='|' read -r id label subdir ignore_delete ignored <<<"$entry"
+		path="$HOME/$subdir"
 		if grep -qx "$id" <<<"$existing"; then
 			echo "$label: already added"
 			continue
 		fi
 		mkdir -p "$path"
+		[[ -z "$ignored" ]] || printf '%s\n' "$ignored" >"$path/.stignore"
 		syncthing cli config folders add --id "$id" --label "$label" --path "$path" --type receiveonly --paused
 		syncthing cli config folders "$id" devices add --device-id "$phone_id"
-		syncthing cli config folders "$id" ignore-delete set true
+		syncthing cli config folders "$id" ignore-delete set "$ignore_delete"
 		syncthing cli config folders "$id" paused set false
 		echo "$label: added"
 	done
@@ -211,10 +229,10 @@ doctor() {
 import sys, json
 c = json.load(sys.stdin)['connections'].get('$phone_id', {})
 print('phone connected:', c.get('connected', False))"
-	local api_key entry id label subdir
+	local api_key entry id label
 	api_key="$(syncthing cli config gui apikey get)"
 	for entry in "${FOLDERS[@]}"; do
-		IFS='|' read -r id label subdir <<<"$entry"
+		IFS='|' read -r id label _ <<<"$entry"
 		curl -s -H "X-API-Key: $api_key" "http://127.0.0.1:8384/rest/db/status?folder=$id" |
 			python3 -c "
 import sys, json
