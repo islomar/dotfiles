@@ -18,6 +18,7 @@ import fnmatch
 import getpass
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,9 @@ HOME = pathlib.Path.home()
 CONFIG = pathlib.Path(os.environ.get("CLOUD_BACKUP_CONFIG_DIR", HOME / ".config/cloud-backup")) / "config"
 STATE = pathlib.Path(os.environ.get("CLOUD_BACKUP_STATE_DIR", HOME / ".local/state/cloud-backup"))
 CHECK_EVERY_SECONDS = 7 * 86400
+ALERT_AFTER_DAYS = 3
+# After a login the timer can fire before the network is ready.
+WAIT_SECONDS = 300
 LOCK = ["--retry-lock", "10m"]
 # The SSD keeps the long history.
 KEEP = ["--keep-daily", "7", "--keep-monthly", "3"]
@@ -50,7 +54,14 @@ def main():
     if command not in commands:
         print(__doc__)
         return 0 if command in ("-h", "--help") else 2
-    return commands[command](read_config())
+    try:
+        sources = read_config()
+    except SystemExit as error:
+        # Nobody sees the output of the timer.
+        if command != "daily":
+            raise
+        return fail(str(error))
+    return commands[command](sources)
 
 
 def read_config():
@@ -136,6 +147,12 @@ def status(_sources):
 
 
 def daily(sources):
+    if not wait_until_online():
+        print("No connection to the cloud")
+        days = days_since_success()
+        if days is None or days >= ALERT_AFTER_DAYS:
+            notify("No cloud backup yet" if days is None else f"No cloud backup for {int(days)} days. Connect to the internet")
+        return 0
     if run(sources):
         return fail("The cloud backup failed or skipped some files")
     if restic("forget", *LOCK, "--group-by", "host", *KEEP):
@@ -147,6 +164,30 @@ def daily(sources):
         if check(sources):
             return fail("The cloud backup check found a problem")
     return 0
+
+
+def wait_until_online():
+    end = time.monotonic() + WAIT_SECONDS
+    while not online():
+        if time.monotonic() >= end:
+            return False
+        time.sleep(5)
+    return True
+
+
+def online():
+    if not os.environ.get("RESTIC_REPOSITORY", "").startswith("rclone:"):
+        return True
+    try:
+        socket.create_connection(("www.googleapis.com", 443), timeout=5).close()
+        return True
+    except OSError:
+        return False
+
+
+def days_since_success():
+    last = STATE / "last-success"
+    return (time.time() - last.stat().st_mtime) / 86400 if last.exists() else None
 
 
 def scan(sources):
@@ -204,10 +245,13 @@ def mark(name):
     (STATE / name).touch()
 
 
-def fail(message):
+def notify(message):
     print(message)
-    subprocess.run(["notify-send", "--urgency=critical", "--app-name=Cloud backup", "Cloud backup",
-                    f"{message}. See: journalctl --user -u cloud-backup"])
+    subprocess.run(["notify-send", "--urgency=critical", "--app-name=Cloud backup", "Cloud backup", message])
+
+
+def fail(message):
+    notify(f"{message}. See: journalctl --user -u cloud-backup")
     return 1
 
 

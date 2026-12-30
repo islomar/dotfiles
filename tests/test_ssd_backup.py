@@ -35,8 +35,8 @@ class SsdBackupTest(unittest.TestCase):
             f'SOURCES=("{self.source}")\nPASSWORD_COMMAND="echo test-password"\n'
         )
 
-    def run_script(self, *args):
-        env = {**os.environ, "SSD_BACKUP_CONFIG_DIR": str(self.root), "RESTIC_CACHE_DIR": str(self.root / "cache"),
+    def run_script(self, *args, wait="0"):
+        env = {**os.environ, "SSD_BACKUP_WAIT_SECONDS": wait, "SSD_BACKUP_CONFIG_DIR": str(self.root), "RESTIC_CACHE_DIR": str(self.root / "cache"),
                "SSD_BACKUP_STATE_DIR": str(self.root / "state"), "PATH": f"{self.root}/bin:{os.environ['PATH']}"}
         return subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
@@ -89,6 +89,16 @@ class SsdBackupTest(unittest.TestCase):
         (state / "last-success").write_text(str(int(time.time()) - 4 * 86400))
         self.assertEqual(self.run_script("daily").returncode, 0)
         self.assertIn("Connect the SSD", self.notifications.read_text())
+
+    def test_daily_waits_for_a_drive_that_mounts_late(self):
+        self.run_script("init")
+        # This fake mountpoint reports the drive as missing the first two times.
+        fake = self.root / "bin" / "mountpoint"
+        fake.write_text(f'#!/bin/sh\necho x >> "{self.root}/calls"\n[ "$(wc -l < "{self.root}/calls")" -gt 2 ]\n')
+        fake.chmod(0o755)
+        result = self.run_script("daily", wait="30")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.root / "state" / "last-success").exists())
 
 
 if __name__ == "__main__":

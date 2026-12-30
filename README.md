@@ -220,6 +220,7 @@ It includes the phone files that Syncthing copies to the PC.
 
 - It keeps 7 daily, 4 weekly and 12 monthly snapshots, and checks the repository once a week.
 - A notification appears when a backup or check fails, after 3 days without the drive, and after 3 days without contact with the phone.
+- The daily run waits up to 5 minutes for the drive.
 - Folders, excluded paths and the drive path are in `~/.config/ssd-backup`, a link to `~/workspace/dotfiles-private/ssd-backup`.
 - The password is in 1Password and in the GNOME keyring. Without it, nobody can read the backup.
 - Eject the drive before unplugging it: exFAT has no journal.
@@ -277,7 +278,8 @@ Pictures inside PDF or Office files do go in.
 | `scripts/cloud-backup login` | Connects to Google Drive on a new computer |
 
 - It keeps 7 daily and 3 monthly snapshots, and checks the repository once a week.
-- A notification appears when a backup or check fails.
+- A notification appears when a backup or check fails, or when the laptop is offline and the last backup is 3 or more days old.
+- The daily run waits up to 5 minutes for the network.
 - Folders and extra exclusions are in `~/.config/cloud-backup`, a link to `~/workspace/dotfiles-private/cloud-backup`.
 - The Google login needs its own OAuth client. Create it at <https://console.cloud.google.com/auth/overview/personal>, type Desktop app, and enable the Google Drive API in that project.
   Personal mode needs no website, no verification and no publishing. The normal External type does.

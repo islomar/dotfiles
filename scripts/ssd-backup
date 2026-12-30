@@ -17,6 +17,8 @@ CONFIG_DIR="${SSD_BACKUP_CONFIG_DIR:-$HOME/.config/ssd-backup}"
 STATE_DIR="${SSD_BACKUP_STATE_DIR:-$HOME/.local/state/ssd-backup}"
 ALERT_AFTER_DAYS=3
 CHECK_EVERY_DAYS=7
+# After a login the timer can fire before the desktop mounts the drive.
+WAIT_SECONDS="${SSD_BACKUP_WAIT_SECONDS:-300}"
 KEEP=(--keep-daily 7 --keep-weekly 4 --keep-monthly 12)
 # Wait for another restic command instead of failing at once.
 LOCK=(--retry-lock 10m)
@@ -66,7 +68,7 @@ cmd_status() {
 
 cmd_daily() {
 	warn_if_phone_is_stale
-	if ! mountpoint -q "$DRIVE"; then
+	if ! wait_for_drive; then
 		echo "The backup drive is not connected"
 		(($(days_since last-success) < ALERT_AFTER_DAYS)) || notify "No backup for $ALERT_AFTER_DAYS days or more. Connect the SSD."
 		return 0
@@ -108,6 +110,14 @@ else:
     seen = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", get("stats/device")[phone]["lastSeen"]).replace("Z", "+00:00"))
     print((datetime.datetime.now(datetime.timezone.utc) - seen).days)
 PY
+}
+
+wait_for_drive() {
+	local end=$((SECONDS + WAIT_SECONDS))
+	until mountpoint -q "$DRIVE"; do
+		((SECONDS < end)) || return 1
+		sleep 2
+	done
 }
 
 require_drive() {
