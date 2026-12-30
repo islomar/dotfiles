@@ -7,6 +7,7 @@
   - [Candidates](#candidates)
   - [Decision](#decision)
   - [Test after buying](#test-after-buying)
+  - [Results](#results)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -70,7 +71,11 @@ Pick changes:
 - Single copies above ~700 GB: Kioxia drops below 400 MB/s.
   A first full backup can be that large.
 
-Status: not bought yet.
+Status: bought a SanDisk Extreme Portable, 2 TB, in December 2026.
+See [Results](#results).
+The serial number is in `~/workspace/dotfiles-private/hardware/external-ssd.md`.
+
+Planned use: backups from this Linux laptop, and possibly a MacBook Pro later.
 
 ## Test after buying
 
@@ -95,3 +100,25 @@ Buy from a shop with 30-day returns.
    ```
 
 5. Format with LUKS if the drive will hold backups.
+
+## Results
+
+SanDisk Extreme Portable, 2 TB, checked on 2026-12-30 in the Thunderbolt 4 USB-C port:
+
+| Check | Result |
+|---|---|
+| USB identity | `0781:55dd`, `SanDisk Extreme 55DD` |
+| Capacity | 2.00 TB (1.82 TiB) |
+| Link speed | `10000M`, as expected |
+| Driver | `uas`, as expected |
+| Firmware revision | `0101` |
+| Factory format | exFAT, one partition |
+| Sustained write | 105 GB of zeros in 118 s, 890 MB/s on average, no kernel errors |
+
+- The drive did not appear on Linux while it was connected through the USB hub. Cause unknown.
+  It appeared when connected directly to the laptop.
+- The YubiKey moved from the Thunderbolt 4 port to the hub to free the port.
+- Not confirmed: whether the 2023 firmware bug affects this drive.
+  The Western Digital firmware page linked above returned 404 on 2026-12-30.
+- Partitions and format: postponed until the MacBook use is clear.
+  macOS cannot open LUKS volumes without extra software.

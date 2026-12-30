@@ -61,9 +61,9 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 
 ### System
 
-- [ ] **Buy and test the 2 TB external SSD** (`linux/external-ssd.md`)
-  - Research and the pick are in that file. Check the price again before buying.
-  - After buying, run the "Test after buying" steps and record the results in the same file.
+- [ ] **Partition and format the 2 TB external SSD** (`linux/external-ssd.md`)
+  - Trigger: the user knows whether the drive will also serve a MacBook, or wants to start the Linux backups.
+  - Check first whether the 2023 SanDisk firmware bug affects this drive.
   - Then the cloud-backup task in Backups can start.
 - [ ] **Follow the pull request that adds a finish sound to the StreamController Pomodoro Timer plugin**
   - The link is in the private to-do file.
@@ -117,6 +117,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Buy and test the 2 TB external SSD** (`linux/external-ssd.md`). 2026-12-30.
+  - Results are in that file. Formatting is a separate open task.
 - [x] **Find the cause of Chrome freezes where the mouse moves but clicks do nothing**. 2026-12-25.
   - Other windows keep responding during a freeze.
   - 2026-12-15: a 2-hour CPU log showed the Chrome browser process above one core for up to 10 s while pages load.
