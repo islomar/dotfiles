@@ -31,8 +31,6 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### Backups
 
 - [ ] **Work through the Backups section of the private to-do file** (urgent) (`~/workspace/dotfiles-private/TODO.md`)
-- [ ] **Delete the old Déjà Dup backup from the cloud**
-  - `scripts/cloud-backup` replaces it. The steps are in the private to-do file.
 - [ ] **Retire the old FreeFileSync backup disk**
   - The restic backup on the external SSD replaces it. The steps are in the private to-do file.
 
@@ -97,6 +95,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Delete the old Déjà Dup backup from the cloud**. 2026-12-30.
+  - `scripts/cloud-backup` replaces it.
 - [x] **Shrink the cloud backup and decide its folders** (`scripts/cloud-backup`). 2026-12-30.
   - A restic backup of documents only replaces Déjà Dup. The external SSD holds everything else.
 - [x] **Confirm the phone photos are in a cloud snapshot**. Dropped 2026-12-30: the SSD backup holds them instead.

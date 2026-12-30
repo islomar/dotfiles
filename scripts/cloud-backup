@@ -34,7 +34,7 @@ EXCLUDED_PATHS = set()
 
 MEDIA = """jpg jpeg jpe jfif jpg_large png gif bmp tif tiff webp heic heif avif raw cr2 cr3 nef arw dng orf rw2 raf
 psd xcf svg ico ppm pgm mp4 m4v mov avi mkv wmv flv f4v webm mpg mpeg 3gp 3g2 mts m2ts vob ogv divx asf rm rmvb
-mod tod thm insv lrv swf wmf emf eps""".split()
+mod tod thm insv lrv swf wmf emf eps mcrypt1""".split()
 ARCHIVES = "zip cbz cbr rar 7z tar gz tgz bz2 tbz xz txz zst iso img dmg ab bak backup".split()
 SOUND = "mp3 m4a m4b wma mka opus ape ogg oga wav flac aac amr aif aiff mid midi cue".split()
 PROGRAMS = "exe dmg pkg msi upg rom deb rpm appimage apk jar dll so class pyc".split()

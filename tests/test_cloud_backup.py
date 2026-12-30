@@ -20,7 +20,7 @@ class CloudBackupTest(unittest.TestCase):
         files = {
             "letter.txt": b"keep", "notes [2024] $5.txt": b"keep", "report.docx": b"PK\3\4 keep", "voice.m4a": b"x", "song": b"ID3 x", "setup.EXE": b"x", "msgstore-2026-12-25.1.db.crypt15": b"x", "msgstore.db.crypt15": b"keep",
             "piano/book.pdf": b"x", ".terraform/plugin_x5": b"x",
-            "photo.JPG": JPEG, "clip.mp4": b"x", "album.zip": b"PK\3\4", "noextension": JPEG, "odd [name] $HOME*.dat": JPEG,
+            "photo.JPG": JPEG, "clip.mp4": b"x", "whatsapp.mcrypt1": b"x", "album.zip": b"PK\3\4", "noextension": JPEG, "odd [name] $HOME*.dat": JPEG,
             "store/gocryptfs.conf": b"{}", "store/secret": b"x", "sub/node_modules/a.js": b"x",
         }
         for name, content in files.items():
