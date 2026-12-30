@@ -31,8 +31,8 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### Backups
 
 - [ ] **Work through the Backups section of the private to-do file** (urgent) (`~/workspace/dotfiles-private/TODO.md`)
-- [ ] **Retire the old FreeFileSync backup disk**
-  - The restic backup on the external SSD replaces it. The steps are in the private to-do file.
+- [ ] **Retire the old FreeFileSync backup disk** and reuse it as an off-site backup (README, section "Off-site backup")
+  - The steps are in the private to-do file.
 
 ### Security
 
@@ -41,8 +41,10 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### System
 
 - [ ] **Decide the partitions of the 2 TB external SSD** (`linux/external-ssd.md`)
-  - Trigger: the user knows whether the drive will also serve a MacBook. Until then it stays exFAT with the restic backup.
-- [ ] **Check whether the 2023 SanDisk firmware bug affects the external SSD** (`linux/external-ssd.md`)
+  - Recommendation: keep exFAT for now. Any change means emptying the drive.
+  - Trigger, whichever comes first: the off-site copy exists and passes `restic check --read-data`,
+    or the user knows whether the drive will also serve a MacBook.
+  - Do not repartition before that copy exists.
 - [ ] **Follow the pull request that adds a finish sound to the StreamController Pomodoro Timer plugin**
   - The link is in the private to-do file.
   - Once the maintainer merges and releases it: update the plugin from the Store, set the sound in the key's settings,
@@ -95,6 +97,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Check whether the 2023 SanDisk firmware bug affects the external SSD** (`linux/external-ssd.md`). 2026-12-30.
+  - Not affected, according to SanDisk's list of models and its manufacturing date rule.
 - [x] **Delete the old Déjà Dup backup from the cloud**. 2026-12-30.
   - `scripts/cloud-backup` replaces it.
 - [x] **Shrink the cloud backup and decide its folders** (`scripts/cloud-backup`). 2026-12-30.

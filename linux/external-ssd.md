@@ -8,6 +8,7 @@
   - [Decision](#decision)
   - [Test after buying](#test-after-buying)
   - [Results](#results)
+  - [Firmware bug from 2023](#firmware-bug-from-2023)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -45,8 +46,8 @@ No source shows a Gen 2x2 drive reaching 2000 MB/s on an Alder Lake Thunderbolt 
 
 Notes:
 
-- SanDisk Extreme V2 had a data-loss firmware bug in 2023.
-  Western Digital fixed it, but the updater does not run on Linux.
+- SanDisk Extreme V2 had a firmware bug in 2023 that disconnected drives, with data loss reported.
+  It does not affect the drive bought (see [Firmware bug from 2023](#firmware-bug-from-2023)).
 - Micron closed the Crucial consumer brand in December 2025.
   Shipments ended in February 2026, so the X9 Pro is leftover stock.
 - Use LUKS for encryption instead of vendor tools.
@@ -54,7 +55,7 @@ Notes:
 Sources: [Tom's Hardware, Kioxia](https://www.tomshardware.com/pc-components/external-ssds/kioxia-exceria-plus-g2-2tb-review),
 [Kioxia Europe warranty](https://europe.kioxia.com/content/dam/kioxia/en-europe/personal/support/warranty/asset/KIE_ManufacturersWarrantyStatement_SSD_20260625_EMEA.pdf),
 [AnandTech, X9 Pro](https://www.anandtech.com/show/18987),
-[Western Digital firmware](https://www.westerndigital.com/support/firmwareupdate),
+[SanDisk firmware updates](https://support-en.sandisk.com/app/firmwareupdate),
 [StorageReview, Crucial exit](https://www.storagereview.com/news/micron-exits-crucial-consumer-business-to-focus-on-higher-growth-segments),
 [ComputerBase, Slimbook ports](https://www.computerbase.de/2022-07/linux-intel-ultrabook-slimbook-executive-14-16/).
 
@@ -118,8 +119,34 @@ SanDisk Extreme Portable, 2 TB, checked on 2026-12-30 in the Thunderbolt 4 USB-C
 - The drive did not appear on Linux while it was connected through the USB hub. Cause unknown.
   It appeared when connected directly to the laptop.
 - The YubiKey moved from the Thunderbolt 4 port to the hub to free the port.
-- Not confirmed: whether the 2023 firmware bug affects this drive.
-  The Western Digital firmware page linked above returned 404 on 2026-12-30.
+- The 2023 firmware bug does not affect this drive.
+  See [Firmware bug from 2023](#firmware-bug-from-2023).
 - In use since 2026-12-30 for the [daily restic backup](../README.md#backup-to-the-external-ssd), on the factory exFAT partition.
   restic encrypts the data, so the backup needs no LUKS.
   Partitions stay as they are until the MacBook use is clear.
+
+## Firmware bug from 2023
+
+Checked on 2026-12-30: not affected, according to SanDisk's published criteria.
+
+- SanDisk describes a firmware issue that makes some drives
+  [disconnect unexpectedly](https://support-en.sandisk.com/app/answers/detailweb/a_id/50763).
+- Its list of affected drives has one Extreme Portable model, the 4 TB `SDSSDE61-4T00`.
+  The 1, 2 and 4 TB entries with `SDSSDE81` are the Extreme PRO.
+  The 2 TB Extreme Portable (`SDSSDE61-2T00`) is not listed.
+- "Issue resolved with drives made in 2023 and higher", with serial numbers that start with 23 or higher.
+  The serial number of this drive is in that range.
+- The [firmware page](https://support-en.sandisk.com/app/firmwareupdate) says the issue
+  "is not impacting currently shipping products".
+  It has a serial number lookup, not used here.
+- The model comes from the USB identity `0781:55dd`, which
+  [smartmontools users report](https://github.com/smartmontools/smartmontools/issues/526) for `SDSSDE61`.
+  The part number on the box confirms it.
+- Recovery companies report failures of 2 TB Extreme Portable drives, for example
+  [Gillware](https://www.gillware.com/data-recovery-services/sandisk-extreme-portable-ssd-recovery/),
+  without manufacturing dates.
+- SanDisk documents updaters for [Windows](https://support-en.sandisk.com/app/answers/detailweb/a_id/50763)
+  and [macOS](https://support-en.sandisk.com/app/answers/detailweb/a_id/50818), none for Linux.
+- SanDisk's pages above give no list of fixed revisions, so the revision `0101` that Linux reads settles nothing.
+  `smartctl` does not add to it: this USB identity
+  [rejects pass-through commands](https://github.com/smartmontools/smartmontools/issues/526).
