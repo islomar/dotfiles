@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+#
+# Encrypted restic backup of this laptop to the external SSD.
+#   ssd-backup init      Create the repository on the drive
+#   ssd-backup run       Save a snapshot
+#   ssd-backup check     Verify the repository and read back 2% of its data
+#   ssd-backup status    List the snapshots
+#   ssd-backup daily     What the timer runs: run, thin out old snapshots, check once a week,
+#                        and show a notification when something needs attention
+#
+# Reads config and excludes from ~/.config/ssd-backup.
+# Set SSD_BACKUP_CONFIG_DIR or SSD_BACKUP_STATE_DIR to use other folders.
+#
+set -euo pipefail
+
+CONFIG_DIR="${SSD_BACKUP_CONFIG_DIR:-$HOME/.config/ssd-backup}"
+STATE_DIR="${SSD_BACKUP_STATE_DIR:-$HOME/.local/state/ssd-backup}"
+ALERT_AFTER_DAYS=3
+CHECK_EVERY_DAYS=7
+KEEP=(--keep-daily 7 --keep-weekly 4 --keep-monthly 12)
+# Wait for another restic command instead of failing at once.
+LOCK=(--retry-lock 10m)
+
+main() {
+	case "${1:-}" in
+	init | run | check | status | daily) ;;
+	*)
+		sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'
+		[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && exit 0
+		exit 2
+		;;
+	esac
+	[[ -r "$CONFIG_DIR/config" && -r "$CONFIG_DIR/excludes" ]] || die "Missing config or excludes in $CONFIG_DIR"
+	PHONE_NAME=""
+	# shellcheck source=/dev/null
+	source "$CONFIG_DIR/config"
+	export RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD_COMMAND="$PASSWORD_COMMAND"
+	[[ "$1" == "daily" ]] || require_drive
+	"cmd_$1"
+}
+
+cmd_init() {
+	[[ ! -e "$REPOSITORY" ]] || die "$REPOSITORY already exists"
+	restic init
+}
+
+cmd_run() {
+	[[ -f "$REPOSITORY/config" ]] || die "No repository at $REPOSITORY. Run: ssd-backup init"
+	local source
+	for source in "${SOURCES[@]}"; do
+		[[ -n "$(ls -A "$source" 2>/dev/null)" ]] || die "Source missing or empty: $source"
+	done
+	# --one-file-system leaves out the unlocked views of the encrypted folders.
+	restic backup "${LOCK[@]}" --one-file-system --exclude-caches --exclude-file "$CONFIG_DIR/excludes" "${SOURCES[@]}"
+	mark last-success
+}
+
+cmd_check() {
+	restic check "${LOCK[@]}" --read-data-subset=2%
+	mark last-check
+}
+
+cmd_status() {
+	restic snapshots "${LOCK[@]}"
+}
+
+cmd_daily() {
+	warn_if_phone_is_stale
+	if ! mountpoint -q "$DRIVE"; then
+		echo "The backup drive is not connected"
+		(($(days_since last-success) < ALERT_AFTER_DAYS)) || notify "No backup for $ALERT_AFTER_DAYS days or more. Connect the SSD."
+		return 0
+	fi
+	# Each step runs as its own process, so that a failure inside it stops that step and reaches the alert here.
+	"$0" run || fail "The backup failed or skipped some files"
+	restic forget "${LOCK[@]}" --group-by host "${KEEP[@]}" || fail "Removing old snapshots failed"
+	if (($(days_since last-check) >= CHECK_EVERY_DAYS)); then
+		restic prune "${LOCK[@]}" || fail "Freeing space failed"
+		"$0" check || fail "The backup check found a problem"
+	fi
+}
+
+# Warns when the phone has not connected to Syncthing for some days.
+warn_if_phone_is_stale() {
+	[[ -n "$PHONE_NAME" ]] || return 0
+	local days
+	if ! days="$(phone_days_since_seen)"; then
+		notify "Could not ask Syncthing when $PHONE_NAME last connected"
+	elif ((days >= ALERT_AFTER_DAYS)); then
+		notify "$PHONE_NAME has not synced for $days days. Open Syncthing on the phone."
+	fi
+}
+
+phone_days_since_seen() {
+	local api_key
+	api_key="$(syncthing cli config gui apikey get)" || return 1
+	API_KEY="$api_key" PHONE_NAME="$PHONE_NAME" /usr/bin/python3 - <<'PY'
+import datetime, json, os, re, urllib.request
+
+def get(path):
+    request = urllib.request.Request("http://127.0.0.1:8384/rest/" + path, headers={"X-API-Key": os.environ["API_KEY"]})
+    return json.load(urllib.request.urlopen(request, timeout=20))
+
+phone = next(d["deviceID"] for d in get("config/devices") if d["name"] == os.environ["PHONE_NAME"])
+if get("system/connections")["connections"].get(phone, {}).get("connected"):
+    print(0)
+else:
+    seen = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", get("stats/device")[phone]["lastSeen"]).replace("Z", "+00:00"))
+    print((datetime.datetime.now(datetime.timezone.utc) - seen).days)
+PY
+}
+
+require_drive() {
+	# An unmounted drive leaves a plain folder: without this check the backup would fill the internal disk.
+	mountpoint -q "$DRIVE" || die "The backup drive is not mounted at $DRIVE"
+}
+
+mark() {
+	mkdir -p "$STATE_DIR"
+	date +%s >"$STATE_DIR/$1"
+}
+
+days_since() {
+	local then=0
+	[[ ! -f "$STATE_DIR/$1" ]] || then="$(<"$STATE_DIR/$1")"
+	echo $((($(date +%s) - then) / 86400))
+}
+
+notify() {
+	echo "$1"
+	notify-send --urgency=critical --app-name="SSD backup" "SSD backup" "$1" || true
+}
+
+fail() {
+	notify "$1. See: journalctl --user -u ssd-backup"
+	exit 1
+}
+
+die() {
+	echo "ssd-backup: $*" >&2
+	exit 1
+}
+
+main "$@"

@@ -1,0 +1,8 @@
+[Unit]
+Description=Encrypted backup of this laptop to the external SSD
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=ssd-backup --why="Backup running" %h/.dotfiles/scripts/ssd-backup daily

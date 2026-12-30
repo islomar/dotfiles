@@ -17,6 +17,7 @@
   - [IntelliJ settings](#intellij-settings)
   - [Android: Tasker step automation](#android-tasker-step-automation)
   - [Phone photo sync](#phone-photo-sync)
+  - [Backup to the external SSD](#backup-to-the-external-ssd)
   - [YubiKey](#yubikey)
   - [Claude Desktop: MarkItDown MCP server](#claude-desktop-markitdown-mcp-server)
   - [How to set up my Stream Deck Mini](#how-to-set-up-my-stream-deck-mini)
@@ -202,6 +203,34 @@ Setup for a new phone, the ADB helper script and the Tasker backup are in [`apps
 
 KDE Connect, Syncthing and a daily backup between the Fairphone 6 and this PC.
 Summary, setup script and phone steps are in [`apps/phone-sync`](./apps/phone-sync/README.md).
+
+## Backup to the external SSD
+
+[`scripts/ssd-backup`](./scripts/ssd-backup) saves an encrypted [restic](https://restic.net/) snapshot of the home folder and the data disk.
+It includes the phone files that Syncthing copies to the PC.
+
+| Command | What it does |
+|---|---|
+| `make ssd-backup-install` | Installs the daily timer (13:00, or at the next login) |
+| `make ssd-backup` | Backs up now |
+| `make ssd-backup-status` | Lists the snapshots |
+| `journalctl --user -u ssd-backup` | Shows the log |
+
+- It keeps 7 daily, 4 weekly and 12 monthly snapshots, and checks the repository once a week.
+- A notification appears when a backup or check fails, after 3 days without the drive, and after 3 days without contact with the phone.
+- Folders, excluded paths and the drive path are in `~/.config/ssd-backup`, a link to `~/workspace/dotfiles-private/ssd-backup`.
+- The password is in 1Password and in the GNOME keyring. Without it, nobody can read the backup.
+- Eject the drive before unplugging it: exFAT has no journal.
+- Not covered: `/etc`, Docker data and anything else that only root can read.
+
+To restore one folder into a new place:
+
+```bash
+source ~/.config/ssd-backup/config
+RESTIC_PASSWORD_COMMAND="$PASSWORD_COMMAND" restic -r "$REPOSITORY" restore "latest:$HOME/Documents" --target ~/restored
+```
+
+On another computer, install restic, pass the repository folder on the drive with `-r`, and type the password from 1Password.
 
 ## YubiKey
 

@@ -99,7 +99,7 @@ Buy from a shop with 30-day returns.
    rm /media/$USER/<drive>/test.bin
    ```
 
-5. Format with LUKS if the drive will hold backups.
+5. Encrypt the backups: LUKS on the drive, or a backup tool that encrypts, such as restic.
 
 ## Results
 
@@ -120,5 +120,6 @@ SanDisk Extreme Portable, 2 TB, checked on 2026-12-30 in the Thunderbolt 4 USB-C
 - The YubiKey moved from the Thunderbolt 4 port to the hub to free the port.
 - Not confirmed: whether the 2023 firmware bug affects this drive.
   The Western Digital firmware page linked above returned 404 on 2026-12-30.
-- Partitions and format: postponed until the MacBook use is clear.
-  macOS cannot open LUKS volumes without extra software.
+- In use since 2026-12-30 for the [daily restic backup](../README.md#backup-to-the-external-ssd), on the factory exFAT partition.
+  restic encrypts the data, so the backup needs no LUKS.
+  Partitions stay as they are until the MacBook use is clear.

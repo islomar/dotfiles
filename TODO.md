@@ -42,18 +42,8 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
     run a backup and confirm a new snapshot;
     then remove old snapshots, run `restic prune`, and empty the cloud trash. Pruned files go to the trash and still count against the quota.
   - Check that the external disk backup covers every folder removed from the cloud before removing it.
-- [ ] **Check the first full phone-photo backup** (`apps/phone-sync`). Due 2026-11-02.
-  - Run `apps/phone-sync/setup-phone-sync.sh doctor`. The backup's last run must show `success`.
-  - The backup folder must hold `DCIM`, `Pictures`, `WhatsApp` and `Telegram`, about 5 GB in total.
-- [ ] **Confirm the phone photos are in a cloud snapshot** (`apps/phone-sync`)
-  - The originals in `~/Pictures/Phone` fall under `$HOME`, which Déjà Dup already backs up every 3 days.
-    The daily copy on the data disk stays out of the cloud on purpose: it would upload the same 5 GB twice.
-  - Done when a Déjà Dup snapshot after 2026-11-01 14:12 restores a file from `~/Pictures/Phone/WhatsApp`.
-  - Keep `~/Pictures/Phone` in the include list when the task above shrinks the cloud backup.
-- [ ] **Review FreeFileSync before its next run**
-  - Reorganized the data disk on 2026-10-31.
-    The preview will show large deletions and copies.
-  - The steps for the backup disk are in the private to-do file.
+- [ ] **Retire the old FreeFileSync backup disk**
+  - The restic backup on the external SSD replaces it. The steps are in the private to-do file.
 
 ### Security
 
@@ -61,10 +51,9 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 
 ### System
 
-- [ ] **Partition and format the 2 TB external SSD** (`linux/external-ssd.md`)
-  - Trigger: the user knows whether the drive will also serve a MacBook, or wants to start the Linux backups.
-  - Check first whether the 2023 SanDisk firmware bug affects this drive.
-  - Then the cloud-backup task in Backups can start.
+- [ ] **Decide the partitions of the 2 TB external SSD** (`linux/external-ssd.md`)
+  - Trigger: the user knows whether the drive will also serve a MacBook. Until then it stays exFAT with the restic backup.
+- [ ] **Check whether the 2023 SanDisk firmware bug affects the external SSD** (`linux/external-ssd.md`)
 - [ ] **Follow the pull request that adds a finish sound to the StreamController Pomodoro Timer plugin**
   - The link is in the private to-do file.
   - Once the maintainer merges and releases it: update the plugin from the Store, set the sound in the key's settings,
@@ -117,6 +106,9 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Confirm the phone photos are in a cloud snapshot**. Dropped 2026-12-30: the SSD backup holds them instead.
+- [x] **Check the first full phone-photo backup** (`apps/phone-sync`). 2026-12-30.
+  - The copy holds the four folders and misses no file. The last run shows `success`.
 - [x] **Buy and test the 2 TB external SSD** (`linux/external-ssd.md`). 2026-12-30.
   - Results are in that file. Formatting is a separate open task.
 - [x] **Find the cause of Chrome freezes where the mouse moves but clicks do nothing**. 2026-12-25.
