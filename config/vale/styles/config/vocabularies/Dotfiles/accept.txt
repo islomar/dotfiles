@@ -346,3 +346,12 @@ xhigh
 CDNs?
 Googlebot
 [Rr]ecach(e|es|ed|ing)
+[Aa]utocompact
+[Uu]psert
+[Pp]romisify
+[Ll]ossy
+[Ll]ossiness
+[Ss]anitization
+[Tt]ypecheck
+Ctrl
+mpocock
