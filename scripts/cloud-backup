@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Small encrypted restic backup of documents to the cloud. It never uploads pictures, videos or sound.
+
+  cloud-backup login    Connect to Google Drive with your own client ID and secret
+  cloud-backup list     Show what a backup would include, without uploading
+  cloud-backup init     Create the repository
+  cloud-backup run      Save a snapshot
+  cloud-backup check    Verify the repository and read back 5% of its data
+  cloud-backup status   List the snapshots
+  cloud-backup daily    What the timer runs: run, thin out old snapshots, check once a week, alert on failure
+
+It leaves out pictures, videos and sound by extension and by content, compressed archives (they can hide pictures),
+programs, and gocryptfs stores (their content is unknown). The SSD backup holds all of it. Pictures inside PDF or Office files do go in.
+Reads REPOSITORY, SOURCES, EXCLUDES (optional) and PASSWORD_COMMAND from ~/.config/cloud-backup/config.
+CLOUD_BACKUP_CONFIG_DIR and CLOUD_BACKUP_STATE_DIR set other folders.
+"""
+import fnmatch
+import getpass
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+
+HOME = pathlib.Path.home()
+CONFIG = pathlib.Path(os.environ.get("CLOUD_BACKUP_CONFIG_DIR", HOME / ".config/cloud-backup")) / "config"
+STATE = pathlib.Path(os.environ.get("CLOUD_BACKUP_STATE_DIR", HOME / ".local/state/cloud-backup"))
+CHECK_EVERY_SECONDS = 7 * 86400
+LOCK = ["--retry-lock", "10m"]
+# The SSD keeps the long history.
+KEEP = ["--keep-daily", "7", "--keep-monthly", "3"]
+EXCLUDED_PATHS = set()
+
+MEDIA = """jpg jpeg jpe jfif jpg_large png gif bmp tif tiff webp heic heif avif raw cr2 cr3 nef arw dng orf rw2 raf
+psd xcf svg ico ppm pgm mp4 m4v mov avi mkv wmv flv f4v webm mpg mpeg 3gp 3g2 mts m2ts vob ogv divx asf rm rmvb
+mod tod thm insv lrv swf wmf emf eps""".split()
+ARCHIVES = "zip cbz cbr rar 7z tar gz tgz bz2 tbz xz txz zst iso img dmg ab bak backup".split()
+SOUND = "mp3 m4a m4b wma mka opus ape ogg oga wav flac aac amr aif aiff mid midi cue".split()
+PROGRAMS = "exe dmg pkg msi upg rom deb rpm appimage apk jar dll so class pyc".split()
+SKIPPED_NAMES = set(MEDIA + ARCHIVES + SOUND + PROGRAMS)
+# WhatsApp keeps dated copies of its database next to the current one.
+SKIPPED_PATTERNS = ["msgstore-*-20??-??-??.*.crypt1?", "msgstore-20??-??-??.*.crypt1?"]
+SKIPPED_FOLDERS = {".terraform", "node_modules", ".venv", "venv", ".git", ".stversions"}
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) == 2 else ""
+    commands = {"login": login, "list": show, "init": init, "run": run, "check": check, "status": status, "daily": daily}
+    if command not in commands:
+        print(__doc__)
+        return 0 if command in ("-h", "--help") else 2
+    return commands[command](read_config())
+
+
+def read_config():
+    script = 'EXCLUDES=(); source "$1"; printf "%s\\0" "$REPOSITORY" "$PASSWORD_COMMAND" "${#SOURCES[@]}" "${SOURCES[@]}" "${EXCLUDES[@]}"'
+    result = subprocess.run(["bash", "-euc", script, "_", str(CONFIG)], capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(f"cloud-backup: cannot read {CONFIG}: {result.stderr.strip()}")
+    repository, password_command, count, *paths = result.stdout.split("\0")[:-1]
+    sources = paths[:int(count)]
+    EXCLUDED_PATHS.update(path for path in paths[int(count):] if path)
+    os.environ.update(RESTIC_REPOSITORY=repository, RESTIC_PASSWORD_COMMAND=password_command, RESTIC_COMPRESSION="max",
+                      # Old backup data in the Drive trash would still use the storage quota.
+                      RCLONE_DRIVE_USE_TRASH="false")
+    for source in sources:
+        if not os.path.isdir(source) or not os.listdir(source):
+            sys.exit(f"cloud-backup: source missing or empty: {source}")
+    return sources
+
+
+def login(_sources):
+    """Create the rclone remote. The login can only see files that it creates (scope drive.file)."""
+    remote = os.environ["RESTIC_REPOSITORY"].split(":")[1]
+    client_id = input("Paste the Client ID and press Enter: ").strip()
+    if not client_id.endswith(".apps.googleusercontent.com"):
+        print("STOP: a Client ID ends in .apps.googleusercontent.com. Nothing changed.")
+        return 1
+    secret = getpass.getpass("Paste the Client secret (it stays invisible) and press Enter: ").strip()
+    if not secret or secret == client_id:
+        print("STOP: that is not a client secret. Nothing changed.")
+        return 1
+    print("Your browser opens now. Choose your Google account and allow the access.")
+    # rclone prints the login token on stdout: discard it.
+    created = subprocess.run(["rclone", "config", "create", remote, "drive", "scope=drive.file",
+                              f"client_id={client_id}", f"client_secret={secret}"], stdout=subprocess.DEVNULL)
+    if created.returncode:
+        print("FAILED: the login did not finish. Run this command again.")
+        return 1
+    test = subprocess.run(["rclone", "lsd", f"{remote}:", "--retries", "1", "--low-level-retries", "1"], capture_output=True, text=True)
+    if test.returncode:
+        print("FAILED: logged in, but Google Drive refused the test request:")
+        print(test.stderr.strip()[-600:])
+        return 1
+    print("OK: connected to Google Drive.")
+    return 0
+
+
+def show(sources):
+    kept, hidden = scan(sources)
+    for source in sources:
+        sizes = [size for path, size in kept if path.startswith(source + "/")]
+        print(f"{sum(sizes) / 1e9:7.2f} GB {len(sizes):7} files  {source}")
+    print(f"{sum(size for _, size in kept) / 1e9:7.2f} GB {len(kept):7} files  total")
+    print(f"Left out by content, not by name: {len(hidden)} files")
+    return 0
+
+
+def init(_sources):
+    return restic("init")
+
+
+def run(sources):
+    _, hidden = scan(sources)
+    with tempfile.TemporaryDirectory() as folder:
+        by_name, by_path = pathlib.Path(folder, "names"), pathlib.Path(folder, "paths")
+        by_name.write_text("\n".join([f"*.{e}" for e in sorted(SKIPPED_NAMES)] + SKIPPED_PATTERNS + sorted(SKIPPED_FOLDERS)) + "\n")
+        by_path.write_text("\n".join(escape(path) for path in [*hidden, *sorted(EXCLUDED_PATHS)]) + "\n")
+        code = restic("backup", *LOCK, "--one-file-system", "--iexclude-file", str(by_name), "--exclude-file", str(by_path),
+                      "--exclude-if-present", "gocryptfs.conf", *sources)
+    if code == 0:
+        mark("last-success")
+    return code
+
+
+def check(_sources):
+    code = restic("check", *LOCK, "--read-data-subset=5%")
+    if code == 0:
+        mark("last-check")
+    return code
+
+
+def status(_sources):
+    return restic("snapshots", *LOCK)
+
+
+def daily(sources):
+    if run(sources):
+        return fail("The cloud backup failed or skipped some files")
+    if restic("forget", *LOCK, "--group-by", "host", *KEEP):
+        return fail("Removing old cloud snapshots failed")
+    last_check = STATE / "last-check"
+    if not last_check.exists() or time.time() - last_check.stat().st_mtime >= CHECK_EVERY_SECONDS:
+        if restic("prune", *LOCK):
+            return fail("Freeing cloud space failed")
+        if check(sources):
+            return fail("The cloud backup check found a problem")
+    return 0
+
+
+def scan(sources):
+    """Return the files to back up as (path, size), and the paths that only their content gives away."""
+    kept, hidden = [], []
+    for source in sources:
+        for folder, folders, files in os.walk(source):
+            if "gocryptfs.conf" in files:
+                folders.clear()
+                continue
+            folders[:] = [f for f in folders if f not in SKIPPED_FOLDERS and os.path.join(folder, f) not in EXCLUDED_PATHS
+                              and not os.path.ismount(os.path.join(folder, f))]
+            for name in files:
+                path = os.path.join(folder, name)
+                extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+                if extension in SKIPPED_NAMES or any(fnmatch.fnmatch(name.lower(), p) for p in SKIPPED_PATTERNS) or os.path.islink(path) or not os.path.isfile(path):
+                    continue
+                if is_media_or_archive(path):
+                    hidden.append(path)
+                else:
+                    kept.append((path, os.path.getsize(path)))
+    return kept, hidden
+
+
+def is_media_or_archive(path):
+    try:
+        with open(path, "rb") as file:
+            start = file.read(16)
+    except OSError:
+        return False
+    office = path.lower().endswith((".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".odg", ".epub", ".key", ".pages",
+                                    ".numbers", ".docm", ".xlsm", ".pptm", ".ppsx", ".potx", ".dotx", ".xmind", ".excalidraw"))
+    return (
+        start.startswith((b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"II*\0", b"MM\0*", b"BM6", b"\x1aE\xdf\xa3", b"\0\0\1\xba", b"\0\0\1\xb3",
+                          b"FLV", b"\x30\x26\xb2\x75", b"Rar!", b"7z\xbc\xaf", b"\x1f\x8b", b"ID3", b"OggS", b"fLaC", b"MAC ", b"#!AMR"))
+        or (start[:4] == b"RIFF" and start[8:12] in (b"WEBP", b"AVI ", b"WAVE"))
+        or start[4:8] == b"ftyp"
+        or (start[:4] == b"PK\3\4" and not office)
+    )
+
+
+def escape(path):
+    """Make restic read the path as text, not as a pattern."""
+    for character in "\\*?[":
+        path = path.replace(character, "\\" + character)
+    return path.replace("$", "$$")
+
+
+def restic(*arguments):
+    return subprocess.run(["restic", *arguments]).returncode
+
+
+def mark(name):
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / name).touch()
+
+
+def fail(message):
+    print(message)
+    subprocess.run(["notify-send", "--urgency=critical", "--app-name=Cloud backup", "Cloud backup",
+                    f"{message}. See: journalctl --user -u cloud-backup"])
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

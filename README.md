@@ -18,6 +18,7 @@
   - [Android: Tasker step automation](#android-tasker-step-automation)
   - [Phone photo sync](#phone-photo-sync)
   - [Backup to the external SSD](#backup-to-the-external-ssd)
+  - [Backup of documents to the cloud](#backup-of-documents-to-the-cloud)
   - [YubiKey](#yubikey)
   - [Claude Desktop: MarkItDown MCP server](#claude-desktop-markitdown-mcp-server)
   - [How to set up my Stream Deck Mini](#how-to-set-up-my-stream-deck-mini)
@@ -231,6 +232,28 @@ RESTIC_PASSWORD_COMMAND="$PASSWORD_COMMAND" restic -r "$REPOSITORY" restore "lat
 ```
 
 On another computer, install restic, pass the repository folder on the drive with `-r`, and type the password from 1Password.
+
+## Backup of documents to the cloud
+
+[`scripts/cloud-backup`](./scripts/cloud-backup) keeps a small encrypted restic copy of the documents in Google Drive, in case the laptop and the SSD are lost together.
+It leaves out pictures, videos, sound, compressed archives, programs and encrypted folders. The SSD backup holds those.
+Pictures inside PDF or Office files do go in.
+
+| Command | What it does |
+|---|---|
+| `make cloud-backup-install` | Installs the daily timer (14:00, or at the next login) |
+| `make cloud-backup` | Backs up now |
+| `make cloud-backup-list` | Shows the size of each folder, without uploading |
+| `make cloud-backup-status` | Lists the snapshots |
+| `scripts/cloud-backup login` | Connects to Google Drive on a new computer |
+
+- It keeps 7 daily and 3 monthly snapshots, and checks the repository once a week.
+- A notification appears when a backup or check fails.
+- Folders and extra exclusions are in `~/.config/cloud-backup`, a link to `~/workspace/dotfiles-private/cloud-backup`.
+- The Google login needs its own OAuth client. Create it at <https://console.cloud.google.com/auth/overview/personal>, type Desktop app, and enable the Google Drive API in that project.
+  Personal mode needs no website, no verification and no publishing. The normal External type does.
+- The login only sees files that it creates. To restore, use the same client ID and secret, stored in 1Password.
+- The backup password is the same as for the SSD backup.
 
 ## YubiKey
 

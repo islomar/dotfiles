@@ -1,0 +1,8 @@
+[Unit]
+Description=Encrypted backup of documents to the cloud
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=cloud-backup --why="Backup running" %h/.dotfiles/scripts/cloud-backup daily

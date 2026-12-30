@@ -31,17 +31,8 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### Backups
 
 - [ ] **Work through the Backups section of the private to-do file** (urgent) (`~/workspace/dotfiles-private/TODO.md`)
-- [ ] **Decide which data-disk folders go to the cloud backup**
-  - The folder list is in the private to-do file.
-- [ ] **Shrink the cloud backup once an external disk takes the daily backups** (important)
-  - Trigger: the user has an external hard disk in daily use as the main backup.
-  - The cloud then keeps only data that is hard to replace.
-    Large re-downloadable content leaves the cloud backup and stays on the external disk.
-  - Steps: agree the new Déjà Dup include list with the user;
-    apply it with `/usr/bin/gsettings`;
-    run a backup and confirm a new snapshot;
-    then remove old snapshots, run `restic prune`, and empty the cloud trash. Pruned files go to the trash and still count against the quota.
-  - Check that the external disk backup covers every folder removed from the cloud before removing it.
+- [ ] **Delete the old Déjà Dup backup from the cloud**
+  - `scripts/cloud-backup` replaces it. The steps are in the private to-do file.
 - [ ] **Retire the old FreeFileSync backup disk**
   - The restic backup on the external SSD replaces it. The steps are in the private to-do file.
 
@@ -106,6 +97,8 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Shrink the cloud backup and decide its folders** (`scripts/cloud-backup`). 2026-12-30.
+  - A restic backup of documents only replaces Déjà Dup. The external SSD holds everything else.
 - [x] **Confirm the phone photos are in a cloud snapshot**. Dropped 2026-12-30: the SSD backup holds them instead.
 - [x] **Check the first full phone-photo backup** (`apps/phone-sync`). 2026-12-30.
   - The copy holds the four folders and misses no file. The last run shows `success`.

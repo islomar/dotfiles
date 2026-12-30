@@ -39,3 +39,24 @@ ssd-backup: ## Back up to the external SSD now
 .PHONY: ssd-backup-status
 ssd-backup-status: ## List the snapshots on the external SSD
 	scripts/ssd-backup status
+
+.PHONY: cloud-backup-install
+cloud-backup-install: ## Install and start the daily backup of documents to the cloud
+	test -d $(UNITS)
+	test -e $(UNITS)/cloud-backup.service || ln -s $(CURDIR)/config/systemd/user/cloud-backup.service $(UNITS)/
+	test -e $(UNITS)/cloud-backup.timer || ln -s $(CURDIR)/config/systemd/user/cloud-backup.timer $(UNITS)/
+	systemctl --user daemon-reload
+	systemctl --user enable --now cloud-backup.timer
+	systemctl --user --no-pager list-timers cloud-backup.timer
+
+.PHONY: cloud-backup
+cloud-backup: ## Back up documents to the cloud now
+	systemctl --user start cloud-backup.service
+
+.PHONY: cloud-backup-list
+cloud-backup-list: ## Show what the cloud backup includes, without uploading
+	scripts/cloud-backup list
+
+.PHONY: cloud-backup-status
+cloud-backup-status: ## List the snapshots in the cloud
+	scripts/cloud-backup status
