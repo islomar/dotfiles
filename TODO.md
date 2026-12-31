@@ -31,8 +31,11 @@ Details that break these rules go in `~/workspace/dotfiles-private/TODO.md`, in 
 ### Backups
 
 - [ ] **Work through the Backups section of the private to-do file** (urgent) (`~/workspace/dotfiles-private/TODO.md`)
-- [ ] **Retire the old FreeFileSync backup disk** and reuse it as an off-site backup (README, section "Off-site backup")
-  - The steps are in the private to-do file.
+- [ ] **Buy a new portable hard drive and make the off-site backup** (README, section "Off-site backup")
+  - At least 1 TB, 2 TB for room to grow. The steps are in the private to-do file.
+- [ ] **Confirm that Syncthing-Fork keeps running on the phone by itself** (`apps/phone-sync`)
+  - On 2026-12-30 the app was open but its sync engine was not: the phone answered pings and refused connections on port 22000. The user fixed it.
+  - Ask the user which setting they changed and add it to the troubleshooting table in `apps/phone-sync/README.md`.
 
 ### Security
 
@@ -97,6 +100,9 @@ Blog tasks live in `TODO.md` in the blog's repository.
 
 ## Done
 
+- [x] **Retire the old FreeFileSync backup disk**. 2026-12-31.
+  - Copied the wanted files, overwrote the disk with zeros and tested it. It has unreadable blocks, so it goes to a recycling point.
+- [x] **Confirm the first automatic runs of the daily SSD and cloud backups**. 2026-12-31.
 - [x] **Check whether the 2023 SanDisk firmware bug affects the external SSD** (`linux/external-ssd.md`). 2026-12-30.
   - Not affected, according to SanDisk's list of models and its manufacturing date rule.
 - [x] **Delete the old Déjà Dup backup from the cloud**. 2026-12-30.
